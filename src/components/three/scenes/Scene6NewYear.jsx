@@ -1,0 +1,369 @@
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Text } from '@react-three/drei';
+import * as THREE from 'three';
+import { audioEngine } from '../../../audio/AudioEngine';
+import { createHeartGeometry } from '../CharacterSystem';
+import { journeyRuntime } from '../../../state/journeyStore';
+import { getMarbleTextures } from '../../../utils/pbrTextures';
+
+const FIREWORK_PALETTES = [
+  ['#ffd966', '#fff6cc'],
+  ['#ff5c93', '#ffc2d6'],
+  ['#6fffe9', '#d4fff8'],
+  ['#d28eff', '#f4d4ff'],
+  ['#ff9e64', '#ffe8c4'],
+];
+
+function FireworksDisplay({ liteMode }) {
+  const rocketCount = liteMode ? 5 : 8;
+  const particlesPerRocket = liteMode ? 75 : 120;
+  const totalParticles = rocketCount * particlesPerRocket;
+
+  const meshRef = useRef();
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const colorObj = useMemo(() => new THREE.Color(), []);
+
+  const rockets = useMemo(
+    () =>
+      Array.from({ length: rocketCount }, (_, r) => {
+        const dirs = Array.from({ length: particlesPerRocket }, (__, p) => {
+          const phi = Math.acos(1 - (2 * (p + 0.5)) / particlesPerRocket);
+          const theta = Math.PI * (1 + Math.sqrt(5)) * p;
+          const spd = 2.8 + (p % 5) * 0.85;
+          return new THREE.Vector3(
+            Math.sin(phi) * Math.cos(theta) * spd,
+            Math.cos(phi) * spd,
+            Math.sin(phi) * Math.sin(theta) * spd
+          );
+        });
+        const xSpread = [-7.8, -4.6, -1.6, 1.8, 4.8, 7.8, -6.2, 6.2];
+        return {
+          cycleTime: 2.7 + (r % 3) * 0.4,
+          offset: r * 0.48,
+          originX: xSpread[r % xSpread.length],
+          originZ: -266 - (r % 3) * 5,
+          burstY: 5.8 + (r % 4) * 1.0,
+          palette: FIREWORK_PALETTES[r % FIREWORK_PALETTES.length],
+          dirs,
+          lastPhase: -1,
+          bursted: false,
+          launched: false,
+        };
+      }),
+    [rocketCount, particlesPerRocket]
+  );
+
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const p = journeyRuntime.progress;
+    const active = p >= 0.78;
+    meshRef.current.visible = active;
+    if (!active) return;
+
+    const t = clock.getElapsedTime();
+    let idx = 0;
+
+    for (let r = 0; r < rocketCount; r++) {
+      const rk = rockets[r];
+      const u = ((t + rk.offset) % rk.cycleTime) / rk.cycleTime;
+      const pan = Math.max(-0.85, Math.min(0.85, rk.originX / 10));
+
+      if (u < rk.lastPhase) {
+        rk.launched = false;
+        rk.bursted = false;
+      }
+      rk.lastPhase = u;
+
+      if (u < 0.22) {
+        if (!rk.launched && p >= 0.84) {
+          rk.launched = true;
+          audioEngine.playFireworkLaunch(pan);
+        }
+        const ascend = u / 0.22;
+        const curY = 1.0 + ascend * (rk.burstY - 1.0);
+        for (let k = 0; k < particlesPerRocket; k++) {
+          if (k < 10) {
+            dummy.position.set(rk.originX, curY - k * 0.2, rk.originZ);
+            dummy.scale.setScalar(0.13 * (1 - k / 10));
+          } else {
+            dummy.scale.setScalar(0.0001);
+          }
+          dummy.updateMatrix();
+          meshRef.current.setMatrixAt(idx, dummy.matrix);
+          colorObj.set('#fff3cc').multiplyScalar(2.4);
+          meshRef.current.setColorAt(idx, colorObj);
+          idx++;
+        }
+      } else {
+        if (!rk.bursted && p >= 0.84) {
+          rk.bursted = true;
+          audioEngine.playFireworkBurst(0.85, pan);
+        }
+        const bt = (u - 0.22) / 0.78;
+        const drag = 1 - Math.pow(bt, 1.3) * 0.45;
+        const gravity = -2.3 * bt * bt;
+        const fade = Math.max(0, 1 - Math.pow(bt, 1.4));
+
+        for (let k = 0; k < particlesPerRocket; k++) {
+          const d = rk.dirs[k];
+          dummy.position.set(
+            rk.originX + d.x * bt * drag,
+            rk.burstY + d.y * bt * drag + gravity,
+            rk.originZ + d.z * bt * drag
+          );
+          dummy.scale.setScalar(0.15 * fade + 0.001);
+          dummy.updateMatrix();
+          meshRef.current.setMatrixAt(idx, dummy.matrix);
+          colorObj.set(k % 2 === 0 ? rk.palette[0] : rk.palette[1]).multiplyScalar(1.9 + fade * 1.5);
+          meshRef.current.setColorAt(idx, colorObj);
+          idx++;
+        }
+      }
+    }
+
+    meshRef.current.instanceMatrix.needsUpdate = true;
+    if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={meshRef} args={[null, null, totalParticles]}>
+      <sphereGeometry args={[1, 6, 6]} />
+      <meshBasicMaterial toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
+function GoldenConfetti({ count = 200 }) {
+  const meshRef = useRef();
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const colorObj = useMemo(() => new THREE.Color(), []);
+
+  const seeds = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        x: (Math.random() - 0.5) * 14,
+        y: Math.random() * 11,
+        z: -248 - Math.random() * 16,
+        speed: 0.75 + Math.random() * 0.85,
+        phase: Math.random() * Math.PI * 2,
+        col: i % 3 === 0 ? '#ffcf66' : i % 3 === 1 ? '#ff85a8' : '#fff1c9',
+      })),
+    [count]
+  );
+
+  useFrame(({ clock }, delta) => {
+    if (!meshRef.current) return;
+    const active = journeyRuntime.progress >= 0.8;
+    meshRef.current.visible = active;
+    if (!active) return;
+
+    const t = clock.getElapsedTime();
+    for (let i = 0; i < count; i++) {
+      const s = seeds[i];
+      s.y -= s.speed * delta;
+      if (s.y < 0.4) s.y = 11.0;
+
+      dummy.position.set(s.x + Math.sin(t + s.phase) * 0.4, s.y, s.z);
+      dummy.rotation.set(t * 2.4 + s.phase, t * 1.9, Math.sin(t + s.phase));
+      dummy.scale.set(0.08, 0.015, 0.14);
+      dummy.updateMatrix();
+      meshRef.current.setMatrixAt(i, dummy.matrix);
+      colorObj.set(s.col);
+      meshRef.current.setColorAt(i, colorObj);
+    }
+    meshRef.current.instanceMatrix.needsUpdate = true;
+    if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={meshRef} args={[null, null, count]}>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshStandardMaterial metalness={0.85} roughness={0.22} />
+    </instancedMesh>
+  );
+}
+
+function FloatingBalloon({ position, color, phase }) {
+  const ref = useRef();
+
+  useFrame(({ clock }) => {
+    if (ref.current) {
+      const t = clock.getElapsedTime();
+      ref.current.position.y = position[1] + Math.sin(t * 1.4 + phase) * 0.18;
+      ref.current.rotation.z = Math.sin(t * 1.1 + phase) * 0.06;
+    }
+  });
+
+  return (
+    <group ref={ref} position={position}>
+      <mesh scale={[1, 1.22, 1]} castShadow>
+        <sphereGeometry args={[0.32, 18, 18]} />
+        <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={0.35} roughness={0.14} metalness={0.25} clearcoat={1} />
+      </mesh>
+      <mesh position={[0, -0.95, 0]}>
+        <cylinderGeometry args={[0.004, 0.004, 1.4, 6]} />
+        <meshStandardMaterial color="#e8d6a8" />
+      </mesh>
+    </group>
+  );
+}
+
+function GlowingBalloons() {
+  const balloons = useMemo(
+    () => [
+      { pos: [-4.4, 2.5, -254.2], color: '#f7d694', phase: 0.2 },
+      { pos: [-3.9, 3.1, -254.8], color: '#ff8fb1', phase: 1.4 },
+      { pos: [4.4, 2.6, -254.2], color: '#ff8fb1', phase: 0.8 },
+      { pos: [4.8, 3.2, -254.9], color: '#f7d694', phase: 1.9 },
+    ],
+    []
+  );
+
+  return (
+    <group>
+      {balloons.map((b, i) => (
+        <FloatingBalloon key={i} position={b.pos} color={b.color} phase={b.phase} />
+      ))}
+    </group>
+  );
+}
+
+function LuxuryCakeAndFlutes({ obsidianMaps }) {
+  return (
+    <group>
+      <group position={[-2.35, 0.35, -254.4]}>
+        <mesh castShadow position={[0, 0.45, 0]}>
+          <cylinderGeometry args={[0.36, 0.42, 0.9, 20]} />
+          <meshStandardMaterial map={obsidianMaps.map} normalMap={obsidianMaps.normalMap} roughness={0.55} />
+        </mesh>
+        <mesh castShadow position={[0, 1.05, 0]}>
+          <cylinderGeometry args={[0.42, 0.44, 0.3, 24]} />
+          <meshPhysicalMaterial color="#fff6ee" roughness={0.42} sheen={0.4} />
+        </mesh>
+        <mesh castShadow position={[0, 1.33, 0]}>
+          <cylinderGeometry args={[0.3, 0.32, 0.26, 24]} />
+          <meshPhysicalMaterial color="#ffeef2" roughness={0.42} sheen={0.4} />
+        </mesh>
+        <mesh castShadow position={[0, 1.57, 0]}>
+          <cylinderGeometry args={[0.19, 0.2, 0.22, 24]} />
+          <meshPhysicalMaterial color="#fff6ee" roughness={0.42} sheen={0.4} />
+        </mesh>
+        {[0.92, 1.21, 1.47].map((y, idx) => (
+          <mesh key={idx} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.43 - idx * 0.12, 0.012, 8, 24]} />
+            <meshStandardMaterial color="#e8c36e" metalness={0.94} roughness={0.14} />
+          </mesh>
+        ))}
+        <Text position={[0, 1.82, 0]} fontSize={0.16} color="#ffe08a" anchorX="center" anchorY="middle">
+          2027
+        </Text>
+      </group>
+
+      <group position={[2.35, 0.35, -254.4]}>
+        <mesh castShadow position={[0, 0.45, 0]}>
+          <cylinderGeometry args={[0.32, 0.38, 0.9, 20]} />
+          <meshStandardMaterial map={obsidianMaps.map} normalMap={obsidianMaps.normalMap} roughness={0.55} />
+        </mesh>
+        {[-0.12, 0.12].map((x, idx) => (
+          <group key={idx} position={[x, 0.9, 0]}>
+            <mesh position={[0, 0.08, 0]}>
+              <cylinderGeometry args={[0.008, 0.04, 0.16, 10]} />
+              <meshPhysicalMaterial color="#ffffff" transmission={0.85} roughness={0.04} />
+            </mesh>
+            <mesh position={[0, 0.24, 0]}>
+              <cylinderGeometry args={[0.042, 0.018, 0.19, 14]} />
+              <meshPhysicalMaterial color="#fff8e0" transmission={0.82} roughness={0.04} />
+            </mesh>
+            <mesh position={[0, 0.23, 0]}>
+              <cylinderGeometry args={[0.036, 0.016, 0.14, 12]} />
+              <meshStandardMaterial color="#ffd56b" emissive="#ffae33" emissiveIntensity={0.45} transparent opacity={0.8} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+export function Scene6NewYear({ liteMode }) {
+  const groupRef = useRef();
+  const obsidianMaps = useMemo(() => getMarbleTextures('obsidian', 3), []);
+  const heartGeo = useMemo(() => createHeartGeometry(0.92), []);
+  const centerHeartRef = useRef();
+
+  useFrame(({ clock }) => {
+    const p = journeyRuntime.progress;
+    if (groupRef.current) {
+      groupRef.current.visible = p >= 0.72;
+    }
+    if (centerHeartRef.current) {
+      const t = clock.getElapsedTime();
+      centerHeartRef.current.rotation.y = Math.sin(t * 1.2) * 0.35;
+      centerHeartRef.current.scale.setScalar(1 + Math.sin(t * 3.8) * 0.08);
+    }
+  });
+
+  return (
+    <group ref={groupRef}>
+      <mesh position={[0, 0.14, -234]} receiveShadow>
+        <boxGeometry args={[4.5, 0.2, 22]} />
+        <meshStandardMaterial map={obsidianMaps.map} normalMap={obsidianMaps.normalMap} roughness={0.72} />
+      </mesh>
+
+      <group position={[0, 0, -256]}>
+        <mesh receiveShadow position={[0, 0.18, 0]}>
+          <cylinderGeometry args={[6.4, 6.8, 0.36, 40]} />
+          <meshStandardMaterial
+            map={obsidianMaps.map}
+            normalMap={obsidianMaps.normalMap}
+            roughness={0.82}
+            metalness={0.05}
+          />
+        </mesh>
+        <mesh position={[0, 0.35, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[6.35, 0.05, 10, 56]} />
+          <meshStandardMaterial color="#ffe29a" emissive="#ffb84d" emissiveIntensity={1.5} toneMapped={false} />
+        </mesh>
+      </group>
+
+      <group position={[0, 4.9, -262.5]}>
+        <Text
+          position={[0, 1.32, 0]}
+          fontSize={1.0}
+          letterSpacing={0.08}
+          color="#ffebc2"
+          anchorX="center"
+          anchorY="middle"
+          outlineWidth={0.025}
+          outlineColor="#ff9e6d"
+        >
+          HAPPY NEW YEAR 2027
+        </Text>
+
+        <group position={[0, 0.05, 0]}>
+          <Text position={[-1.4, 0, 0]} fontSize={0.74} color="#fff1f5" anchorX="right" anchorY="middle">
+            Ashis
+          </Text>
+          <mesh ref={centerHeartRef} geometry={heartGeo} position={[0, 0.04, 0]}>
+            <meshStandardMaterial color="#ff4d79" emissive="#ff2a62" emissiveIntensity={1.8} toneMapped={false} />
+          </mesh>
+          <Text position={[1.4, 0, 0]} fontSize={0.74} color="#fff1f5" anchorX="left" anchorY="middle">
+            Kirti
+          </Text>
+        </group>
+
+        <Text position={[0, -0.96, 0]} fontSize={0.34} color="#f5dce8" anchorX="center" anchorY="middle">
+          365 New Days, 365 New Reasons to Love You.
+        </Text>
+      </group>
+
+      <LuxuryCakeAndFlutes obsidianMaps={obsidianMaps} />
+      <GlowingBalloons />
+      <GoldenConfetti count={liteMode ? 100 : 200} />
+      <FireworksDisplay liteMode={liteMode} />
+
+      <pointLight position={[0, 3.2, -250.2]} color="#ffe6d4" intensity={4.5} distance={16} />
+    </group>
+  );
+}

@@ -1,0 +1,1134 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useGLTF } from '@react-three/drei';
+import * as THREE from 'three';
+import { SkeletonUtils } from 'three-stdlib';
+import { checkBinaryAssetExists, clamp01, journeyRuntime, lerp, smoothstep } from '../../state/journeyStore';
+import { getFabricTextures, getSkinPoreTextures } from '../../utils/pbrTextures';
+
+function createHeartGeometry(scale = 1) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.25 * scale);
+  s.bezierCurveTo(0, 0.48 * scale, -0.35 * scale, 0.52 * scale, -0.38 * scale, 0.2 * scale);
+  s.bezierCurveTo(-0.4 * scale, -0.08 * scale, -0.05 * scale, -0.24 * scale, 0, -0.4 * scale);
+  s.bezierCurveTo(0.05 * scale, -0.24 * scale, 0.4 * scale, -0.08 * scale, 0.38 * scale, 0.2 * scale);
+  s.bezierCurveTo(0.35 * scale, 0.52 * scale, 0, 0.48 * scale, 0, 0.25 * scale);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.09 * scale,
+    bevelEnabled: true,
+    bevelThickness: 0.04 * scale,
+    bevelSize: 0.03 * scale,
+    bevelSegments: 3,
+  });
+  geo.center();
+  return geo;
+}
+
+/**
+ * Faceted Diamond Ring inside an animated velvet ring box with glowing light aura.
+ */
+export function ProposalRingBox({ openAmountRef, visibleRef }) {
+  const groupRef = useRef();
+  const lidRef = useRef();
+  const diamondRef = useRef();
+  const glowLightRef = useRef();
+  const haloRef = useRef();
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    const visible = visibleRef.current;
+    const openAmt = openAmountRef.current;
+    if (groupRef.current) {
+      groupRef.current.visible = visible;
+    }
+    if (!visible) return;
+
+    if (lidRef.current) {
+      lidRef.current.rotation.x = -lerp(0.05, 1.85, openAmt);
+    }
+    if (diamondRef.current) {
+      diamondRef.current.rotation.y = t * 1.4;
+      const pulse = 1 + Math.sin(t * 5) * 0.08;
+      diamondRef.current.scale.setScalar(pulse * lerp(0.5, 1.15, openAmt));
+    }
+    if (glowLightRef.current) {
+      glowLightRef.current.intensity = lerp(0, 4.6, openAmt) + Math.sin(t * 4.5) * 0.4 * openAmt;
+    }
+    if (haloRef.current) {
+      haloRef.current.scale.setScalar(lerp(0.01, 1.25 + Math.sin(t * 3.5) * 0.14, openAmt));
+      haloRef.current.material.opacity = openAmt * 0.42;
+    }
+  });
+
+  return (
+    <group ref={groupRef} scale={1.15}>
+      <mesh position={[0, 0, 0]} castShadow>
+        <boxGeometry args={[0.13, 0.055, 0.13]} />
+        <meshPhysicalMaterial color="#4a0918" roughness={0.82} sheen={1.0} sheenColor="#a61c3c" />
+      </mesh>
+      <mesh position={[0, 0.025, 0]}>
+        <boxGeometry args={[0.11, 0.02, 0.11]} />
+        <meshStandardMaterial color="#f6ebe1" roughness={0.55} />
+      </mesh>
+      <group ref={lidRef} position={[0, 0.028, -0.064]}>
+        <mesh position={[0, 0.018, 0.064]} castShadow>
+          <boxGeometry args={[0.132, 0.036, 0.132]} />
+          <meshPhysicalMaterial color="#580c1e" roughness={0.8} sheen={1.0} sheenColor="#be2349" />
+        </mesh>
+        <mesh position={[0, 0.002, 0.064]}>
+          <boxGeometry args={[0.114, 0.008, 0.114]} />
+          <meshStandardMaterial color="#fff3eb" roughness={0.4} />
+        </mesh>
+      </group>
+      <mesh position={[0, 0.045, 0]} rotation={[0.35, 0, 0]}>
+        <torusGeometry args={[0.022, 0.0045, 16, 36]} />
+        <meshStandardMaterial color="#eef4ff" metalness={0.98} roughness={0.06} />
+      </mesh>
+      <mesh ref={diamondRef} position={[0, 0.072, 0.008]}>
+        <octahedronGeometry args={[0.018, 1]} />
+        <meshPhysicalMaterial
+          color="#ffffff"
+          emissive="#fff6d6"
+          emissiveIntensity={1.6}
+          roughness={0.01}
+          metalness={0.06}
+          transmission={0.92}
+          ior={2.417}
+          thickness={0.05}
+          clearcoat={1}
+        />
+      </mesh>
+      <mesh ref={haloRef} position={[0, 0.08, 0.01]}>
+        <sphereGeometry args={[0.16, 16, 16]} />
+        <meshBasicMaterial color="#ffe4b5" transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} />
+      </mesh>
+      <pointLight ref={glowLightRef} position={[0, 0.11, 0.02]} color="#ffe5b4" distance={3.8} intensity={0} />
+    </group>
+  );
+}
+
+function GltfRiggedCharacter({ url, poseStateRef, isAshis, ringOpenRef, ringVisibleRef }) {
+  const gltf = useGLTF(url);
+  const cloned = useMemo(() => SkeletonUtils.clone(gltf.scene), [gltf.scene]);
+  const mixerRef = useRef(null);
+  const actionsRef = useRef({});
+  const bonesRef = useRef({});
+  const morphMeshesRef = useRef([]);
+
+  useEffect(() => {
+    const bones = {};
+    const morphMeshes = [];
+    cloned.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        if (obj.morphTargetDictionary && obj.morphTargetInfluences) {
+          morphMeshes.push(obj);
+        }
+      }
+      if (obj.isBone) {
+        const n = obj.name.toLowerCase().replace(/^mixamorig:?/, '');
+        bones[n] = obj;
+      }
+    });
+    bonesRef.current = bones;
+    morphMeshesRef.current = morphMeshes;
+
+    if (gltf.animations && gltf.animations.length > 0) {
+      const mixer = new THREE.AnimationMixer(cloned);
+      mixerRef.current = mixer;
+      gltf.animations.forEach((clip) => {
+        actionsRef.current[clip.name.toLowerCase()] = mixer.clipAction(clip);
+      });
+    }
+    return () => {
+      if (mixerRef.current) mixerRef.current.stopAllAction();
+    };
+  }, [cloned, gltf.animations]);
+
+  useFrame(({ clock }, delta) => {
+    const t = clock.getElapsedTime();
+    const state = poseStateRef.current;
+    if (mixerRef.current) mixerRef.current.update(delta);
+
+    const b = bonesRef.current;
+    const findBone = (...names) => {
+      for (const name of names) {
+        if (b[name]) return b[name];
+      }
+      return null;
+    };
+
+    const head = findBone('head');
+    const spine = findBone('spine1', 'spine', 'chest');
+    const lArm = findBone('leftarm', 'leftupperarm');
+    const rArm = findBone('rightarm', 'rightupperarm');
+    const lUpLeg = findBone('leftupleg', 'leftthigh');
+    const rUpLeg = findBone('rightupleg', 'rightthigh');
+    const lLeg = findBone('leftleg', 'leftshin');
+    const rLeg = findBone('rightleg', 'rightshin');
+
+    if (head) {
+      head.rotation.y = lerp(head.rotation.y, state.lookYaw, 0.1);
+      head.rotation.x = lerp(head.rotation.x, state.lookPitch + Math.sin(t * 1.4) * 0.025, 0.1);
+    }
+    if (spine && state.mode === 'sit') {
+      spine.rotation.x = lerp(spine.rotation.x, 0.08, 0.1);
+    }
+    if (lUpLeg && rUpLeg && lLeg && rLeg) {
+      if (state.mode === 'walk') {
+        const phase = state.walkPhase;
+        lUpLeg.rotation.x = Math.sin(phase) * 0.35;
+        rUpLeg.rotation.x = -Math.sin(phase) * 0.35;
+        lLeg.rotation.x = Math.max(0, -Math.cos(phase)) * 0.45;
+        rLeg.rotation.x = Math.max(0, Math.cos(phase)) * 0.45;
+      } else if (state.mode === 'sit') {
+        lUpLeg.rotation.x = -1.45;
+        rUpLeg.rotation.x = -1.45;
+        lLeg.rotation.x = 1.45;
+        rLeg.rotation.x = 1.45;
+      } else if (state.mode === 'kneel' && isAshis) {
+        lUpLeg.rotation.x = -1.35;
+        lLeg.rotation.x = 1.4;
+        rUpLeg.rotation.x = 0.22;
+        rLeg.rotation.x = 1.45;
+      }
+    }
+    if (lArm && rArm) {
+      if (state.mode === 'walk') {
+        lArm.rotation.x = -Math.sin(state.walkPhase) * 0.24;
+        rArm.rotation.x = Math.sin(state.walkPhase) * 0.24;
+      } else if (state.mode === 'surprisedHappy' && !isAshis) {
+        lArm.rotation.x = -0.85;
+        rArm.rotation.x = -0.85;
+      } else if (state.mode === 'hug') {
+        lArm.rotation.x = -0.78;
+        rArm.rotation.x = -0.78;
+      } else if (state.mode === 'celebrate') {
+        lArm.rotation.z = 0.35 + Math.sin(t * 3) * 0.1;
+        rArm.rotation.z = -0.35 - Math.sin(t * 3) * 0.1;
+      }
+    }
+
+    morphMeshesRef.current.forEach((mesh) => {
+      const dict = mesh.morphTargetDictionary;
+      const inf = mesh.morphTargetInfluences;
+      ['mouthsmile', 'mouthsmileleft', 'mouthsmileright', 'smile'].forEach((k) => {
+        if (dict[k] !== undefined) inf[dict[k]] = state.smile;
+      });
+      ['jawopen', 'mouthopen'].forEach((k) => {
+        if (dict[k] !== undefined) inf[dict[k]] = state.surprise * 0.4;
+      });
+    });
+  });
+
+  return (
+    <group>
+      <primitive object={cloned} />
+      {isAshis && (
+        <group position={[0.08, 0.92, 0.42]}>
+          <ProposalRingBox openAmountRef={ringOpenRef} visibleRef={ringVisibleRef} />
+        </group>
+      )}
+    </group>
+  );
+}
+
+/**
+ * Upgraded Articulated Stand-In Character with sculpted anatomical lathe profiles,
+ * micro-pore PBR skin textures, woven cloth normals, layered flowing hair locks
+ * affected by wind physics, glossy corneas, and hug/embrace animation.
+ */
+function ArticulatedHumanCharacter({ isAshis, poseStateRef, ringOpenRef, ringVisibleRef }) {
+  const rootRef = useRef();
+  const hipsRef = useRef();
+  const spineRef = useRef();
+  const chestRef = useRef();
+  const headRef = useRef();
+  const leftArmRef = useRef();
+  const leftForeArmRef = useRef();
+  const rightArmRef = useRef();
+  const rightForeArmRef = useRef();
+  const leftThighRef = useRef();
+  const leftShinRef = useRef();
+  const rightThighRef = useRef();
+  const rightShinRef = useRef();
+  const smileRef = useRef();
+  const browLeftRef = useRef();
+  const browRightRef = useRef();
+  const hairBackRef = useRef();
+  const hairLeftRef = useRef();
+  const hairRightRef = useRef();
+  const skirtRef = useRef();
+
+  const skinMaps = useMemo(() => getSkinPoreTextures(), []);
+  const jacketMaps = useMemo(
+    () => (isAshis ? getFabricTextures('#1d2740', null, 4, 4) : getFabricTextures('#161620', null, 4, 4)),
+    [isAshis]
+  );
+  const dressMaps = useMemo(
+    () => (!isAshis ? getFabricTextures('#e6dfd6', '#272630', 5, 3) : getFabricTextures('#161b29', null, 3, 4)),
+    [isAshis]
+  );
+
+  // Sculpted anatomically contoured torso & skirt lathe geometries
+  const torsoGeo = useMemo(() => {
+    const pts = isAshis
+      ? [
+          new THREE.Vector2(0.118, 0.0),
+          new THREE.Vector2(0.114, 0.09),
+          new THREE.Vector2(0.128, 0.2),
+          new THREE.Vector2(0.152, 0.31),
+          new THREE.Vector2(0.142, 0.36),
+        ]
+      : [
+          new THREE.Vector2(0.108, 0.0),
+          new THREE.Vector2(0.092, 0.1),
+          new THREE.Vector2(0.115, 0.22),
+          new THREE.Vector2(0.124, 0.3),
+          new THREE.Vector2(0.112, 0.35),
+        ];
+    return new THREE.LatheGeometry(pts, 24);
+  }, [isAshis]);
+
+  const skirtGeo = useMemo(() => {
+    if (isAshis) return null;
+    const pts = [
+      new THREE.Vector2(0.25, -0.46),
+      new THREE.Vector2(0.20, -0.25),
+      new THREE.Vector2(0.145, -0.06),
+      new THREE.Vector2(0.122, 0.02),
+    ];
+    return new THREE.LatheGeometry(pts, 28);
+  }, [isAshis]);
+
+  const palette = useMemo(
+    () =>
+      isAshis
+        ? {
+            skin: '#c7906c',
+            hair: '#141419',
+            shirt: '#dde8e4',
+            shoes: '#1a1210',
+            accent: '#e2bd6d',
+          }
+        : {
+            skin: '#d19d7a',
+            hair: '#100f15',
+            shoes: '#2a1820',
+          },
+    [isAshis]
+  );
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    const s = poseStateRef.current;
+
+    const mode = s.mode;
+    const phase = s.walkPhase;
+    const breath = Math.sin(t * 2.1 + (isAshis ? 0 : 1.2)) * 0.012;
+    const windGust = Math.sin(t * 1.55 + (isAshis ? 0 : 0.7)) * 0.035 + Math.cos(t * 2.6) * 0.015;
+
+    let hipsY = isAshis ? 0.94 : 0.89;
+    let spineX = 0.02 + breath * 0.5;
+    let headY = s.lookYaw;
+    let headX = s.lookPitch + breath;
+
+    let lThighX = 0;
+    let rThighX = 0;
+    let lShinX = 0.04;
+    let rShinX = 0.04;
+
+    let lArmX = 0.08;
+    let rArmX = 0.08;
+    let lArmZ = isAshis ? 0.14 : 0.12;
+    let rArmZ = isAshis ? -0.14 : -0.12;
+    let lForeX = -0.22;
+    let rForeX = -0.22;
+
+    if (mode === 'walk') {
+      const stride = Math.sin(phase);
+      const liftL = Math.max(0, -Math.cos(phase));
+      const liftR = Math.max(0, Math.cos(phase));
+      hipsY += Math.abs(Math.sin(phase)) * 0.026;
+      lThighX = stride * 0.42;
+      rThighX = -stride * 0.42;
+      lShinX = 0.08 + liftL * 0.52;
+      rShinX = 0.08 + liftR * 0.52;
+      lArmX = -stride * 0.28 + 0.08;
+      rArmX = stride * 0.28 + 0.08;
+      lForeX = -0.3 - Math.max(0, -stride) * 0.22;
+      rForeX = -0.3 - Math.max(0, stride) * 0.22;
+      spineX = 0.04;
+    } else if (mode === 'sit') {
+      hipsY = 0.52;
+      lThighX = -1.48;
+      rThighX = -1.48;
+      lShinX = 1.48;
+      rShinX = 1.48;
+      spineX = -0.05 + Math.sin(t * 1.1) * 0.02;
+      const g = Math.sin(t * 1.8 + (isAshis ? 0 : 1.7));
+      lArmX = -0.58 + g * 0.12;
+      rArmX = -0.62 - g * 0.14;
+      lArmZ = 0.18;
+      rArmZ = -0.18;
+      lForeX = -0.95 + g * 0.18;
+      rForeX = -0.92 - g * 0.2;
+    } else if (mode === 'kneel' && isAshis) {
+      hipsY = 0.56;
+      lThighX = -1.35;
+      lShinX = 1.42;
+      rThighX = 0.28;
+      rShinX = 1.38;
+      spineX = 0.08;
+      rArmX = -0.95;
+      rArmZ = -0.12;
+      rForeX = -0.58;
+      lArmX = -0.65;
+      lArmZ = 0.18;
+      lForeX = -0.72;
+    } else if (mode === 'surprisedHappy' && !isAshis) {
+      lArmX = -0.92;
+      rArmX = -0.92;
+      lArmZ = 0.26;
+      rArmZ = -0.26;
+      lForeX = -1.45;
+      rForeX = -1.45;
+      headX -= 0.06;
+      spineX = -0.04;
+    } else if (mode === 'hug') {
+      spineX = 0.08;
+      lArmX = -0.82;
+      rArmX = -0.82;
+      lArmZ = -0.16;
+      rArmZ = 0.16;
+      lForeX = -0.85;
+      rForeX = -0.85;
+    } else if (mode === 'celebrate') {
+      const sway = Math.sin(t * 2.2 + (isAshis ? 0 : 0.8)) * 0.06;
+      if (isAshis) {
+        lArmX = -0.45 + sway;
+        lArmZ = 0.35;
+        lForeX = -0.8;
+        rArmX = -0.2;
+        rArmZ = -0.24;
+      } else {
+        rArmX = -0.52 - sway;
+        rArmZ = -0.34;
+        rForeX = -0.85;
+        lArmX = -0.2;
+        lArmZ = 0.24;
+      }
+      headX = -0.1;
+    }
+
+    const d = 0.14;
+    if (hipsRef.current) hipsRef.current.position.y = lerp(hipsRef.current.position.y, hipsY, d);
+    if (spineRef.current) spineRef.current.rotation.x = lerp(spineRef.current.rotation.x, spineX, d);
+    if (chestRef.current) chestRef.current.rotation.y = lerp(chestRef.current.rotation.y, s.chestYaw || 0, d);
+    if (headRef.current) {
+      headRef.current.rotation.y = lerp(headRef.current.rotation.y, headY, d);
+      headRef.current.rotation.x = lerp(headRef.current.rotation.x, headX, d);
+    }
+    if (leftThighRef.current) leftThighRef.current.rotation.x = lerp(leftThighRef.current.rotation.x, lThighX, d);
+    if (rightThighRef.current) rightThighRef.current.rotation.x = lerp(rightThighRef.current.rotation.x, rThighX, d);
+    if (leftShinRef.current) leftShinRef.current.rotation.x = lerp(leftShinRef.current.rotation.x, lShinX, d);
+    if (rightShinRef.current) rightShinRef.current.rotation.x = lerp(rightShinRef.current.rotation.x, rShinX, d);
+
+    if (leftArmRef.current) {
+      leftArmRef.current.rotation.x = lerp(leftArmRef.current.rotation.x, lArmX, d);
+      leftArmRef.current.rotation.z = lerp(leftArmRef.current.rotation.z, lArmZ, d);
+    }
+    if (rightArmRef.current) {
+      rightArmRef.current.rotation.x = lerp(rightArmRef.current.rotation.x, rArmX, d);
+      rightArmRef.current.rotation.z = lerp(rightArmRef.current.rotation.z, rArmZ, d);
+    }
+    if (leftForeArmRef.current) leftForeArmRef.current.rotation.x = lerp(leftForeArmRef.current.rotation.x, lForeX, d);
+    if (rightForeArmRef.current) rightForeArmRef.current.rotation.x = lerp(rightForeArmRef.current.rotation.x, rForeX, d);
+
+    // Wind physics swaying Kirti's long hair locks and dress skirt gently
+    if (hairBackRef.current) {
+      hairBackRef.current.rotation.x = 0.1 + Math.abs(windGust) * 1.4 + (mode === 'walk' ? 0.08 : 0);
+      hairBackRef.current.rotation.z = windGust * 0.9;
+    }
+    if (hairLeftRef.current) hairLeftRef.current.rotation.z = 0.06 + windGust * 0.85;
+    if (hairRightRef.current) hairRightRef.current.rotation.z = -0.06 + windGust * 0.85;
+    if (skirtRef.current) {
+      skirtRef.current.rotation.z = windGust * 0.55;
+      skirtRef.current.rotation.x = (mode === 'walk' ? 0.05 : 0) + Math.abs(windGust) * 0.4;
+    }
+
+    if (smileRef.current) {
+      smileRef.current.scale.set(1 + s.smile * 0.26, 1 + s.smile * 0.35 + s.surprise * 0.5, 1);
+    }
+    if (browLeftRef.current && browRightRef.current) {
+      const lift = s.surprise * 0.012 + s.smile * 0.004;
+      browLeftRef.current.position.y = 0.044 + lift;
+      browRightRef.current.position.y = 0.044 + lift;
+    }
+  });
+
+  const scaleFactor = isAshis ? 1.04 : 0.95;
+
+  return (
+    <group ref={rootRef} scale={scaleFactor}>
+      <group ref={hipsRef} position={[0, isAshis ? 0.94 : 0.89, 0]}>
+        <mesh castShadow receiveShadow>
+          <capsuleGeometry args={[isAshis ? 0.125 : 0.118, 0.09, 10, 20]} />
+          <meshStandardMaterial
+            map={dressMaps.map}
+            normalMap={dressMaps.normalMap}
+            normalScale={[0.4, 0.4]}
+            roughness={0.72}
+          />
+        </mesh>
+
+        {/* Contoured Flowing Skirt for Kirti */}
+        {!isAshis && skirtGeo && (
+          <mesh ref={skirtRef} geometry={skirtGeo} castShadow receiveShadow position={[0, -0.02, 0]}>
+            <meshPhysicalMaterial
+              map={dressMaps.map}
+              normalMap={dressMaps.normalMap}
+              normalScale={[0.45, 0.45]}
+              roughness={0.65}
+              sheen={0.55}
+              sheenColor="#f4c4d4"
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        )}
+
+        <group ref={spineRef} position={[0, 0.08, 0]}>
+          {/* Sculpted Anatomically Tapered Torso */}
+          <mesh geometry={torsoGeo} castShadow receiveShadow>
+            <meshPhysicalMaterial
+              map={isAshis ? jacketMaps.map : dressMaps.map}
+              normalMap={isAshis ? jacketMaps.normalMap : dressMaps.normalMap}
+              normalScale={[0.4, 0.4]}
+              roughness={0.62}
+              sheen={0.55}
+            />
+          </mesh>
+
+          <group ref={chestRef} position={[0, 0.32, 0]}>
+            <mesh castShadow receiveShadow position={[0, 0.04, 0]}>
+              <capsuleGeometry args={[isAshis ? 0.155 : 0.126, isAshis ? 0.14 : 0.11, 10, 22]} />
+              <meshPhysicalMaterial
+                map={jacketMaps.map}
+                normalMap={jacketMaps.normalMap}
+                normalScale={[0.45, 0.45]}
+                roughness={0.56}
+                sheen={0.6}
+              />
+            </mesh>
+            {isAshis ? (
+              <mesh position={[0, 0.05, 0.125]}>
+                <coneGeometry args={[0.065, 0.18, 4]} />
+                <meshStandardMaterial color={palette.shirt} roughness={0.52} />
+              </mesh>
+            ) : (
+              <mesh position={[0, 0.02, 0.115]} rotation={[0.15, 0, 0]}>
+                <torusGeometry args={[0.055, 0.012, 8, 20, Math.PI]} />
+                <meshStandardMaterial color="#12121a" roughness={0.6} />
+              </mesh>
+            )}
+
+            {/* Neck with Skin Micro-Pore Texture */}
+            <mesh castShadow position={[0, 0.17, 0]}>
+              <cylinderGeometry args={[0.048, 0.056, 0.13, 18]} />
+              <meshPhysicalMaterial
+                color={palette.skin}
+                normalMap={skinMaps.normalMap}
+                normalScale={[0.25, 0.25]}
+                roughnessMap={skinMaps.roughnessMap}
+                roughness={0.55}
+                clearcoat={0.14}
+                clearcoatRoughness={0.45}
+                sheen={0.28}
+                sheenColor="#ffb59e"
+              />
+            </mesh>
+
+            {/* Head & Realistic Eyes / Hair Strands */}
+            <group ref={headRef} position={[0, 0.29, 0.01]}>
+              <mesh castShadow receiveShadow scale={[0.92, 1.12, 0.96]}>
+                <sphereGeometry args={[0.112, 32, 32]} />
+                <meshPhysicalMaterial
+                  color={palette.skin}
+                  normalMap={skinMaps.normalMap}
+                  normalScale={[0.28, 0.28]}
+                  roughnessMap={skinMaps.roughnessMap}
+                  roughness={0.54}
+                  clearcoat={0.15}
+                  clearcoatRoughness={0.45}
+                  sheen={0.3}
+                  sheenColor="#ffb59e"
+                />
+              </mesh>
+
+              {/* Sculpted Nose */}
+              <mesh position={[0, -0.008, 0.105]} rotation={[0.25, 0, 0]}>
+                <capsuleGeometry args={[0.011, 0.03, 6, 10]} />
+                <meshPhysicalMaterial color={palette.skin} roughness={0.5} clearcoat={0.14} />
+              </mesh>
+
+              {/* Realistic Eyes with Glossy Cornea Dome */}
+              {[-1, 1].map((side) => (
+                <group key={side} position={[side * 0.037, 0.02, 0.092]}>
+                  <mesh scale={[1.15, 0.75, 0.6]}>
+                    <sphereGeometry args={[0.014, 14, 14]} />
+                    <meshPhysicalMaterial color="#f6f3ee" roughness={0.08} clearcoat={1} />
+                  </mesh>
+                  <mesh position={[0, 0, 0.0068]}>
+                    <sphereGeometry args={[0.0082, 14, 14]} />
+                    <meshPhysicalMaterial color="#24150d" roughness={0.05} clearcoat={1} />
+                  </mesh>
+                  <mesh position={[0.003, 0.003, 0.0135]}>
+                    <sphereGeometry args={[0.0022, 6, 6]} />
+                    <meshBasicMaterial color="#ffffff" />
+                  </mesh>
+                </group>
+              ))}
+
+              <mesh ref={browLeftRef} position={[-0.037, 0.044, 0.098]} rotation={[0, 0, 0.08]}>
+                <boxGeometry args={[0.028, 0.0055, 0.008]} />
+                <meshStandardMaterial color={palette.hair} roughness={0.85} />
+              </mesh>
+              <mesh ref={browRightRef} position={[0.037, 0.044, 0.098]} rotation={[0, 0, -0.08]}>
+                <boxGeometry args={[0.028, 0.0055, 0.008]} />
+                <meshStandardMaterial color={palette.hair} roughness={0.85} />
+              </mesh>
+
+              <mesh ref={smileRef} position={[0, -0.046, 0.098]} rotation={[0.1, 0, Math.PI]}>
+                <torusGeometry args={[0.018, 0.0045, 8, 16, Math.PI * 0.88]} />
+                <meshStandardMaterial color={isAshis ? '#8a4a42' : '#a2424a'} roughness={0.32} />
+              </mesh>
+
+              {/* Layered Hair Strands & Locks */}
+              {isAshis ? (
+                <group>
+                  <mesh castShadow position={[0, 0.055, -0.012]} rotation={[-0.18, 0, 0]} scale={[1.03, 0.86, 1.05]}>
+                    <sphereGeometry args={[0.114, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+                    <meshPhysicalMaterial color={palette.hair} roughness={0.48} clearcoat={0.18} />
+                  </mesh>
+                  {[-0.03, 0, 0.032].map((hx, idx) => (
+                    <mesh
+                      key={idx}
+                      castShadow
+                      position={[hx, 0.112, 0.034]}
+                      rotation={[-0.45, 0.12 * (idx - 1), -0.15]}
+                      scale={[0.8, 0.45, 0.9]}
+                    >
+                      <sphereGeometry args={[0.056, 12, 12]} />
+                      <meshPhysicalMaterial color={palette.hair} roughness={0.48} clearcoat={0.22} />
+                    </mesh>
+                  ))}
+                  <mesh position={[0, -0.062, 0.046]} rotation={[0.35, 0, 0]} scale={[0.92, 0.72, 0.82]}>
+                    <sphereGeometry args={[0.088, 18, 14, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55]} />
+                    <meshStandardMaterial color="#1a181c" roughness={0.85} />
+                  </mesh>
+                  <mesh position={[0, -0.032, 0.102]} rotation={[0, 0, Math.PI]}>
+                    <torusGeometry args={[0.02, 0.004, 6, 14, Math.PI * 0.85]} />
+                    <meshStandardMaterial color="#1a181c" roughness={0.85} />
+                  </mesh>
+                </group>
+              ) : (
+                <group>
+                  <mesh castShadow position={[0, 0.048, -0.015]} scale={[1.05, 0.96, 1.06]}>
+                    <sphereGeometry args={[0.115, 24, 22, 0, Math.PI * 2, 0, Math.PI * 0.66]} />
+                    <meshPhysicalMaterial color={palette.hair} roughness={0.38} clearcoat={0.28} />
+                  </mesh>
+                  {/* Layered Flowing Side Locks & Earrings */}
+                  <group ref={hairLeftRef} position={[-0.095, 0.02, -0.01]}>
+                    {[-0.015, 0.012].map((oz, k) => (
+                      <mesh key={k} castShadow position={[0, -0.17, oz]}>
+                        <capsuleGeometry args={[0.024, 0.35, 8, 12]} />
+                        <meshPhysicalMaterial color={palette.hair} roughness={0.36} clearcoat={0.28} />
+                      </mesh>
+                    ))}
+                    <mesh position={[-0.008, -0.035, 0.02]}>
+                      <sphereGeometry args={[0.0085, 10, 10]} />
+                      <meshStandardMaterial color="#eef4ff" metalness={0.96} roughness={0.08} />
+                    </mesh>
+                  </group>
+                  <group ref={hairRightRef} position={[0.095, 0.02, -0.01]}>
+                    {[-0.015, 0.012].map((oz, k) => (
+                      <mesh key={k} castShadow position={[0, -0.17, oz]}>
+                        <capsuleGeometry args={[0.024, 0.35, 8, 12]} />
+                        <meshPhysicalMaterial color={palette.hair} roughness={0.36} clearcoat={0.28} />
+                      </mesh>
+                    ))}
+                    <mesh position={[0.008, -0.035, 0.02]}>
+                      <sphereGeometry args={[0.0085, 10, 10]} />
+                      <meshStandardMaterial color="#eef4ff" metalness={0.96} roughness={0.08} />
+                    </mesh>
+                  </group>
+                  {/* Wind-Affected Back Hair Strands */}
+                  <group ref={hairBackRef} position={[0, 0.01, -0.088]}>
+                    {[-0.045, 0, 0.045].map((hx, k) => (
+                      <mesh key={k} castShadow position={[hx, -0.17, 0]} scale={[1, 1, 0.55]}>
+                        <capsuleGeometry args={[0.045, 0.36, 8, 14]} />
+                        <meshPhysicalMaterial color={palette.hair} roughness={0.36} clearcoat={0.28} />
+                      </mesh>
+                    ))}
+                  </group>
+                </group>
+              )}
+            </group>
+
+            {/* Left Arm */}
+            <group ref={leftArmRef} position={[isAshis ? -0.21 : -0.17, 0.06, 0]}>
+              <mesh castShadow position={[0, -0.13, 0]}>
+                <capsuleGeometry args={[isAshis ? 0.044 : 0.035, 0.22, 8, 14]} />
+                <meshStandardMaterial map={jacketMaps.map} normalMap={jacketMaps.normalMap} roughness={0.62} />
+              </mesh>
+              <group ref={leftForeArmRef} position={[0, -0.27, 0]}>
+                <mesh castShadow position={[0, -0.12, 0]}>
+                  <capsuleGeometry args={[isAshis ? 0.036 : 0.029, 0.2, 8, 14]} />
+                  <meshPhysicalMaterial color={palette.skin} normalMap={skinMaps.normalMap} roughness={0.52} clearcoat={0.12} />
+                </mesh>
+                <mesh castShadow position={[0, -0.25, 0.01]}>
+                  <sphereGeometry args={[isAshis ? 0.036 : 0.029, 12, 12]} />
+                  <meshPhysicalMaterial color={palette.skin} roughness={0.52} />
+                </mesh>
+              </group>
+            </group>
+
+            {/* Right Arm */}
+            <group ref={rightArmRef} position={[isAshis ? 0.21 : 0.17, 0.06, 0]}>
+              <mesh castShadow position={[0, -0.13, 0]}>
+                <capsuleGeometry args={[isAshis ? 0.044 : 0.035, 0.22, 8, 14]} />
+                <meshStandardMaterial map={jacketMaps.map} normalMap={jacketMaps.normalMap} roughness={0.62} />
+              </mesh>
+              <group ref={rightForeArmRef} position={[0, -0.27, 0]}>
+                <mesh castShadow position={[0, -0.12, 0]}>
+                  <capsuleGeometry args={[isAshis ? 0.036 : 0.029, 0.2, 8, 14]} />
+                  <meshPhysicalMaterial color={palette.skin} normalMap={skinMaps.normalMap} roughness={0.52} clearcoat={0.12} />
+                </mesh>
+                {isAshis && (
+                  <mesh position={[0, -0.21, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                    <torusGeometry args={[0.034, 0.007, 8, 18]} />
+                    <meshStandardMaterial color={palette.accent} metalness={0.94} roughness={0.16} />
+                  </mesh>
+                )}
+                <mesh castShadow position={[0, -0.25, 0.01]}>
+                  <sphereGeometry args={[isAshis ? 0.036 : 0.029, 12, 12]} />
+                  <meshPhysicalMaterial color={palette.skin} roughness={0.52} />
+                </mesh>
+                {isAshis && (
+                  <group position={[-0.04, -0.27, 0.06]} rotation={[0.25, -0.2, 0]}>
+                    <ProposalRingBox openAmountRef={ringOpenRef} visibleRef={ringVisibleRef} />
+                  </group>
+                )}
+              </group>
+            </group>
+          </group>
+        </group>
+
+        {/* Legs */}
+        <group ref={leftThighRef} position={[-0.095, -0.05, 0]}>
+          <mesh castShadow position={[0, -0.21, 0]}>
+            <capsuleGeometry args={[isAshis ? 0.064 : 0.052, 0.36, 8, 16]} />
+            <meshStandardMaterial
+              color={isAshis ? '#ffffff' : palette.skin}
+              map={isAshis ? dressMaps.map : null}
+              roughness={0.62}
+            />
+          </mesh>
+          <group ref={leftShinRef} position={[0, -0.43, 0]}>
+            <mesh castShadow position={[0, -0.21, 0]}>
+              <capsuleGeometry args={[isAshis ? 0.05 : 0.04, 0.36, 8, 14]} />
+              <meshStandardMaterial
+                color={isAshis ? '#ffffff' : palette.skin}
+                map={isAshis ? dressMaps.map : null}
+                roughness={0.55}
+              />
+            </mesh>
+            <mesh castShadow position={[0, -0.43, 0.045]} scale={[1, 0.65, 1.85]}>
+              <sphereGeometry args={[0.045, 12, 12]} />
+              <meshStandardMaterial color={palette.shoes} roughness={0.28} metalness={0.2} />
+            </mesh>
+          </group>
+        </group>
+
+        <group ref={rightThighRef} position={[0.095, -0.05, 0]}>
+          <mesh castShadow position={[0, -0.21, 0]}>
+            <capsuleGeometry args={[isAshis ? 0.064 : 0.052, 0.36, 8, 16]} />
+            <meshStandardMaterial
+              color={isAshis ? '#ffffff' : palette.skin}
+              map={isAshis ? dressMaps.map : null}
+              roughness={0.62}
+            />
+          </mesh>
+          <group ref={rightShinRef} position={[0, -0.43, 0]}>
+            <mesh castShadow position={[0, -0.21, 0]}>
+              <capsuleGeometry args={[isAshis ? 0.05 : 0.04, 0.36, 8, 14]} />
+              <meshStandardMaterial
+                color={isAshis ? '#ffffff' : palette.skin}
+                map={isAshis ? dressMaps.map : null}
+                roughness={0.55}
+              />
+            </mesh>
+            <mesh castShadow position={[0, -0.43, 0.045]} scale={[1, 0.65, 1.85]}>
+              <sphereGeometry args={[0.045, 12, 12]} />
+              <meshStandardMaterial color={palette.shoes} roughness={0.28} metalness={0.2} />
+            </mesh>
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+export function CoupleDirector({ onCustomModelsDetected }) {
+  const ashisGroupRef = useRef();
+  const kirtiGroupRef = useRef();
+  const coupleLightRef = useRef();
+  const [hasAshisGlb, setHasAshisGlb] = useState(false);
+  const [hasKirtiGlb, setHasKirtiGlb] = useState(false);
+
+  const ashisPoseRef = useRef({
+    mode: 'walk',
+    walkPhase: 0,
+    lookYaw: 0.25,
+    lookPitch: 0,
+    chestYaw: 0,
+    smile: 0.8,
+    surprise: 0,
+  });
+  const kirtiPoseRef = useRef({
+    mode: 'walk',
+    walkPhase: 0,
+    lookYaw: -0.25,
+    lookPitch: 0,
+    chestYaw: 0,
+    smile: 0.85,
+    surprise: 0,
+  });
+
+  const ringOpenRef = useRef(0);
+  const ringVisibleRef = useRef(false);
+  const walkAccumulatorRef = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/models/manifest.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then(async (manifest) => {
+        if (!active || !manifest) return;
+        const [a, k] = await Promise.all([
+          manifest.ashis ? checkBinaryAssetExists('/models/ashis.glb', 'glb') : false,
+          manifest.kirti ? checkBinaryAssetExists('/models/kirti.glb', 'glb') : false,
+        ]);
+        if (!active) return;
+        setHasAshisGlb(a);
+        setHasKirtiGlb(k);
+        if (onCustomModelsDetected) onCustomModelsDetected({ ashis: a, kirti: k });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [onCustomModelsDetected]);
+
+  useFrame(({ clock }, delta) => {
+    const t = clock.getElapsedTime();
+    const p = journeyRuntime.progress;
+    const vel = Math.abs(journeyRuntime.velocity);
+    const acceptTime = journeyRuntime.proposalAccepted ? t - journeyRuntime.proposalCelebrationTime : 0;
+
+    const isWalkingScene = p >= 0.13 && p < 0.51;
+    const walkSpeed = isWalkingScene ? Math.max(2.6, Math.min(8.5, 2.2 + vel * 95)) : 3.0;
+    walkAccumulatorRef.current += delta * walkSpeed;
+
+    const visibleCouple = p >= 0.1;
+    if (ashisGroupRef.current) ashisGroupRef.current.visible = visibleCouple;
+    if (kirtiGroupRef.current) kirtiGroupRef.current.visible = visibleCouple;
+    if (!visibleCouple) return;
+
+    let ax = -0.36;
+    let ay = 0;
+    let az = -26;
+    let aRotY = Math.PI;
+
+    let kx = 0.36;
+    let ky = 0;
+    let kz = -26;
+    let kRotY = Math.PI;
+
+    ringVisibleRef.current = false;
+    ringOpenRef.current = 0;
+
+    if (p < 0.33) {
+      const local = smoothstep(0.14, 0.325, p);
+      const z = lerp(-24, -68, local);
+      const sway = Math.sin(local * Math.PI * 2) * 0.4;
+      ax = -0.36 + sway;
+      kx = 0.36 + sway;
+      az = z;
+      kz = z + 0.08;
+      aRotY = Math.PI + 0.15;
+      kRotY = Math.PI - 0.15;
+
+      const glance = Math.sin(t * 0.85) * 0.25 + 0.25;
+      ashisPoseRef.current = {
+        mode: 'walk',
+        walkPhase: walkAccumulatorRef.current,
+        lookYaw: glance,
+        lookPitch: 0,
+        chestYaw: 0.08,
+        smile: 0.9,
+        surprise: 0,
+      };
+      kirtiPoseRef.current = {
+        mode: 'walk',
+        walkPhase: walkAccumulatorRef.current + 0.2,
+        lookYaw: -glance,
+        lookPitch: 0,
+        chestYaw: -0.08,
+        smile: 0.95,
+        surprise: 0,
+      };
+    } else if (p < 0.51) {
+      const local = smoothstep(0.33, 0.505, p);
+      const z = lerp(-74, -120, local);
+      const bridgeU = clamp01((z - -81) / (-113 - -81));
+      const archY = Math.sin(bridgeU * Math.PI) * 2.15 * (z <= -81 && z >= -113 ? 1 : 0);
+
+      ax = -0.34;
+      kx = 0.34;
+      ay = archY;
+      ky = archY;
+      az = z;
+      kz = z + 0.05;
+      aRotY = Math.PI + 0.1;
+      kRotY = Math.PI - 0.1;
+
+      const glance = 0.22 + Math.sin(t * 0.9) * 0.2;
+      ashisPoseRef.current = {
+        mode: 'walk',
+        walkPhase: walkAccumulatorRef.current,
+        lookYaw: glance,
+        lookPitch: 0.04,
+        chestYaw: 0.06,
+        smile: 0.85,
+        surprise: 0,
+      };
+      kirtiPoseRef.current = {
+        mode: 'walk',
+        walkPhase: walkAccumulatorRef.current + 0.25,
+        lookYaw: -glance,
+        lookPitch: 0.04,
+        chestYaw: -0.06,
+        smile: 0.92,
+        surprise: 0,
+      };
+    } else if (p < 0.68) {
+      ay = 0.14;
+      ky = 0.14;
+      ax = -0.92;
+      az = -152;
+      kx = 0.92;
+      kz = -152;
+      aRotY = Math.PI * 0.5;
+      kRotY = -Math.PI * 0.5;
+
+      ashisPoseRef.current = {
+        mode: 'sit',
+        walkPhase: 0,
+        lookYaw: Math.sin(t * 0.7) * 0.08,
+        lookPitch: 0.04,
+        chestYaw: 0,
+        smile: 0.92,
+        surprise: 0,
+      };
+      kirtiPoseRef.current = {
+        mode: 'sit',
+        walkPhase: 0,
+        lookYaw: -Math.sin(t * 0.7) * 0.08,
+        lookPitch: 0.04,
+        chestYaw: 0,
+        smile: 0.96,
+        surprise: 0,
+      };
+    } else if (p < 0.85) {
+      const local = smoothstep(0.68, 0.82, p);
+      const walkApproach = smoothstep(0.0, 0.42, local);
+      const kneelPhase = smoothstep(0.45, 0.68, local);
+      const ringOpen = smoothstep(0.62, 0.86, local);
+
+      kx = 0.65;
+      ky = 0.22;
+      kz = -205;
+      kRotY = -Math.PI * 0.5 + 0.15;
+
+      ax = lerp(-3.6, -0.45, walkApproach);
+      ay = 0.22;
+      az = lerp(-201.5, -205, walkApproach);
+      aRotY = Math.PI * 0.5 - 0.1;
+
+      if (journeyRuntime.proposalAccepted) {
+        const rise = smoothstep(0, 1.4, acceptTime);
+        const embrace = smoothstep(1.4, 3.2, acceptTime);
+        ax = lerp(-0.45, 0.08, rise);
+        kx = lerp(0.65, 0.48, rise);
+        aRotY = lerp(Math.PI * 0.5 - 0.1, Math.PI * 0.45, embrace);
+        kRotY = lerp(-Math.PI * 0.5 + 0.15, -Math.PI * 0.45, embrace);
+        ashisPoseRef.current = {
+          mode: embrace > 0.35 ? 'hug' : rise > 0.45 ? 'celebrate' : 'kneel',
+          walkPhase: 0,
+          lookYaw: 0.08,
+          lookPitch: -0.02,
+          chestYaw: 0,
+          smile: 1.0,
+          surprise: 0,
+        };
+        kirtiPoseRef.current = {
+          mode: embrace > 0.35 ? 'hug' : rise > 0.45 ? 'celebrate' : 'surprisedHappy',
+          walkPhase: 0,
+          lookYaw: -0.08,
+          lookPitch: -0.02,
+          chestYaw: 0,
+          smile: 1.0,
+          surprise: 0.15,
+        };
+        ringVisibleRef.current = rise < 0.65;
+        ringOpenRef.current = 1;
+      } else if (walkApproach < 0.98) {
+        ashisPoseRef.current = {
+          mode: 'walk',
+          walkPhase: walkApproach * Math.PI * 6,
+          lookYaw: 0,
+          lookPitch: 0,
+          chestYaw: 0,
+          smile: 0.75,
+          surprise: 0,
+        };
+        kirtiPoseRef.current = {
+          mode: 'standWait',
+          walkPhase: 0,
+          lookYaw: -0.12,
+          lookPitch: 0,
+          chestYaw: 0,
+          smile: 0.8,
+          surprise: 0,
+        };
+      } else {
+        ashisPoseRef.current = {
+          mode: kneelPhase > 0.2 ? 'kneel' : 'standWait',
+          walkPhase: 0,
+          lookYaw: 0,
+          lookPitch: -0.22 * kneelPhase,
+          chestYaw: 0,
+          smile: 0.95,
+          surprise: 0,
+        };
+        kirtiPoseRef.current = {
+          mode: ringOpen > 0.25 ? 'surprisedHappy' : 'standWait',
+          walkPhase: 0,
+          lookYaw: 0,
+          lookPitch: 0.14 * kneelPhase,
+          chestYaw: 0,
+          smile: 1.0,
+          surprise: ringOpen,
+        };
+        ringVisibleRef.current = kneelPhase > 0.35;
+        ringOpenRef.current = ringOpen;
+      }
+    } else {
+      ax = -0.32;
+      kx = 0.32;
+      ay = 0.35;
+      ky = 0.35;
+      az = -255.2;
+      kz = -255.2;
+      aRotY = 0.2;
+      kRotY = -0.2;
+
+      ashisPoseRef.current = {
+        mode: 'celebrate',
+        walkPhase: 0,
+        lookYaw: 0.12,
+        lookPitch: -0.12,
+        chestYaw: 0,
+        smile: 1.0,
+        surprise: 0,
+      };
+      kirtiPoseRef.current = {
+        mode: 'celebrate',
+        walkPhase: 0,
+        lookYaw: -0.12,
+        lookPitch: -0.12,
+        chestYaw: 0,
+        smile: 1.0,
+        surprise: 0,
+      };
+    }
+
+    if (ashisGroupRef.current) {
+      ashisGroupRef.current.position.set(
+        lerp(ashisGroupRef.current.position.x, ax, 0.22),
+        lerp(ashisGroupRef.current.position.y, ay, 0.22),
+        lerp(ashisGroupRef.current.position.z, az, 0.22)
+      );
+      ashisGroupRef.current.rotation.y = lerp(ashisGroupRef.current.rotation.y, aRotY, 0.18);
+    }
+    if (kirtiGroupRef.current) {
+      kirtiGroupRef.current.position.set(
+        lerp(kirtiGroupRef.current.position.x, kx, 0.22),
+        lerp(kirtiGroupRef.current.position.y, ky, 0.22),
+        lerp(kirtiGroupRef.current.position.z, kz, 0.22)
+      );
+      kirtiGroupRef.current.rotation.y = lerp(kirtiGroupRef.current.rotation.y, kRotY, 0.18);
+    }
+    if (coupleLightRef.current) {
+      coupleLightRef.current.position.set((ax + kx) * 0.5, (ay + ky) * 0.5 + 2.1, (az + kz) * 0.5 + 2.4);
+    }
+  });
+
+  return (
+    <group>
+      {/* Dedicated warm portrait key light tracking Ashis & Kirti in every scene */}
+      <pointLight ref={coupleLightRef} color="#ffe8d6" intensity={4.6} distance={10} />
+      <group ref={ashisGroupRef} position={[-0.36, 0, -24]}>
+        {hasAshisGlb ? (
+          <GltfRiggedCharacter
+            url="/models/ashis.glb"
+            poseStateRef={ashisPoseRef}
+            isAshis={true}
+            ringOpenRef={ringOpenRef}
+            ringVisibleRef={ringVisibleRef}
+          />
+        ) : (
+          <ArticulatedHumanCharacter
+            isAshis={true}
+            poseStateRef={ashisPoseRef}
+            ringOpenRef={ringOpenRef}
+            ringVisibleRef={ringVisibleRef}
+          />
+        )}
+      </group>
+      <group ref={kirtiGroupRef} position={[0.36, 0, -24]}>
+        {hasKirtiGlb ? (
+          <GltfRiggedCharacter
+            url="/models/kirti.glb"
+            poseStateRef={kirtiPoseRef}
+            isAshis={false}
+            ringOpenRef={ringOpenRef}
+            ringVisibleRef={ringVisibleRef}
+          />
+        ) : (
+          <ArticulatedHumanCharacter
+            isAshis={false}
+            poseStateRef={kirtiPoseRef}
+            ringOpenRef={ringOpenRef}
+            ringVisibleRef={ringVisibleRef}
+          />
+        )}
+      </group>
+    </group>
+  );
+}
+
+export { createHeartGeometry };
