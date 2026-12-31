@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { SkeletonUtils } from 'three-stdlib';
 import { checkBinaryAssetExists, clamp01, journeyRuntime, lerp, smoothstep } from '../../state/journeyStore';
 import { getFabricTextures, getSkinPoreTextures } from '../../utils/pbrTextures';
+import { audioEngine } from '../../audio/AudioEngine';
 
 function createHeartGeometry(scale = 1) {
   const s = new THREE.Shape();
@@ -261,6 +262,8 @@ function ArticulatedHumanCharacter({ isAshis, poseStateRef, ringOpenRef, ringVis
   const hairLeftRef = useRef();
   const hairRightRef = useRef();
   const skirtRef = useRef();
+  const eyelidLeftRef = useRef();
+  const eyelidRightRef = useRef();
 
   const skinMaps = useMemo(() => getSkinPoreTextures(), []);
   const jacketMaps = useMemo(
@@ -467,6 +470,19 @@ function ArticulatedHumanCharacter({ isAshis, poseStateRef, ringOpenRef, ringVis
       browLeftRef.current.position.y = 0.044 + lift;
       browRightRef.current.position.y = 0.044 + lift;
     }
+
+    // Natural involuntary blinking every ~3.8s + subtle chest breathing scale
+    const blinkCycle = (t + (isAshis ? 0 : 1.7)) % 3.9;
+    const isBlinking = blinkCycle > 3.74;
+    const blinkScaleY = isBlinking ? Math.sin(((blinkCycle - 3.74) / 0.16) * Math.PI) : 0.05;
+    if (eyelidLeftRef.current && eyelidRightRef.current) {
+      eyelidLeftRef.current.scale.y = Math.max(0.05, blinkScaleY);
+      eyelidRightRef.current.scale.y = Math.max(0.05, blinkScaleY);
+    }
+    if (chestRef.current) {
+      const bScale = 1 + Math.sin(t * 1.6 + (isAshis ? 0 : 0.9)) * 0.012;
+      chestRef.current.scale.set(bScale, 1, bScale);
+    }
   });
 
   const scaleFactor = isAshis ? 1.04 : 0.95;
@@ -573,7 +589,7 @@ function ArticulatedHumanCharacter({ isAshis, poseStateRef, ringOpenRef, ringVis
                 <meshPhysicalMaterial color={palette.skin} roughness={0.5} clearcoat={0.14} />
               </mesh>
 
-              {/* Realistic Eyes with Glossy Cornea Dome */}
+              {/* Realistic Eyes with Glossy Cornea Dome & Blinking Eyelids */}
               {[-1, 1].map((side) => (
                 <group key={side} position={[side * 0.037, 0.02, 0.092]}>
                   <mesh scale={[1.15, 0.75, 0.6]}>
@@ -587,6 +603,14 @@ function ArticulatedHumanCharacter({ isAshis, poseStateRef, ringOpenRef, ringVis
                   <mesh position={[0.003, 0.003, 0.0135]}>
                     <sphereGeometry args={[0.0022, 6, 6]} />
                     <meshBasicMaterial color="#ffffff" />
+                  </mesh>
+                  <mesh
+                    ref={side < 0 ? eyelidLeftRef : eyelidRightRef}
+                    position={[0, 0.004, 0.009]}
+                    scale={[1.25, 0.05, 0.75]}
+                  >
+                    <sphereGeometry args={[0.014, 10, 10]} />
+                    <meshPhysicalMaterial color={palette.skin} roughness={0.5} />
                   </mesh>
                 </group>
               ))}
@@ -810,6 +834,7 @@ export function CoupleDirector({ onCustomModelsDetected }) {
   const ringOpenRef = useRef(0);
   const ringVisibleRef = useRef(false);
   const walkAccumulatorRef = useRef(0);
+  const lastStepHalfRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -841,6 +866,15 @@ export function CoupleDirector({ onCustomModelsDetected }) {
     const isWalkingScene = p >= 0.13 && p < 0.51;
     const walkSpeed = isWalkingScene ? Math.max(2.6, Math.min(8.5, 2.2 + vel * 95)) : 3.0;
     walkAccumulatorRef.current += delta * walkSpeed;
+
+    // Trigger natural surface footsteps in sync with stride half-cycles
+    const curStepHalf = Math.floor(walkAccumulatorRef.current / Math.PI);
+    const activeModeIsWalk = isWalkingScene || (p >= 0.68 && p < 0.75);
+    if (activeModeIsWalk && curStepHalf !== lastStepHalfRef.current) {
+      lastStepHalfRef.current = curStepHalf;
+      const surface = p < 0.33 ? 'earth' : p < 0.51 ? 'wood' : 'stone';
+      audioEngine.playFootstep(surface);
+    }
 
     const visibleCouple = p >= 0.1;
     if (ashisGroupRef.current) ashisGroupRef.current.visible = visibleCouple;

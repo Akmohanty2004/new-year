@@ -15,7 +15,7 @@ export function StoryOverlays({
   const id = activeScene?.id || 'welcome';
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between px-4 py-14 sm:px-8">
+    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between px-4 py-8 sm:px-8">
       {/* Scene 1: Magical Welcome Overlay */}
       <AnimatePresence>
         {!entered && (
@@ -52,92 +52,72 @@ export function StoryOverlays({
         )}
       </AnimatePresence>
 
-      {/* Post-Entry Sleek Captions */}
+      {/* Pure Cinema Subtitles (no boxed website bars) */}
       {entered && (
-        <div className="pointer-events-none flex flex-1 flex-col justify-end pb-11 sm:pb-12">
+        <div className="pointer-events-none flex flex-1 flex-col justify-end pb-3 sm:pb-5">
           <AnimatePresence mode="wait">
             {id === 'welcome' && (
-              <motion.div
+              <motion.p
                 key="cap-welcome"
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                className="mx-auto max-w-xl text-center"
+                exit={{ opacity: 0 }}
+                className="glow-text-gold mx-auto max-w-2xl text-center font-romantic text-2xl italic text-amber-50/95 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)] sm:text-3xl"
               >
-                <p className="glow-text-gold font-romantic text-2xl italic text-amber-100 sm:text-3xl">
-                  Walking down the starlight path into our story...
-                </p>
-              </motion.div>
+                Follow the starlight path into our story...
+              </motion.p>
             )}
 
             {id === 'journey' && (
-              <motion.div
+              <motion.p
                 key="cap-journey"
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                className="glass-panel mx-auto max-w-lg rounded-2xl px-6 py-3 text-center"
+                exit={{ opacity: 0 }}
+                className="mx-auto max-w-2xl text-center font-romantic text-2xl italic text-rose-50/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-3xl"
               >
-                <span className="text-[10px] uppercase tracking-[0.28em] text-rose-200/80">
-                  Chapter II · Our Journey
-                </span>
-                <p className="mt-1 font-romantic text-xl italic text-white sm:text-2xl">
-                  Side by side through every season, every bloom, every smile.
-                </p>
-              </motion.div>
+                Side by side through every season, every bloom, every smile.
+              </motion.p>
             )}
 
             {id === 'lake' && (
-              <motion.div
+              <motion.p
                 key="cap-lake"
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                className="glass-panel mx-auto max-w-xl rounded-2xl px-6 py-3.5 text-center"
+                exit={{ opacity: 0 }}
+                className="mx-auto max-w-2xl text-center font-romantic text-2xl italic text-amber-50/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-3xl"
               >
-                <span className="text-[10px] uppercase tracking-[0.28em] text-sky-200/80">
-                  Chapter III · Romantic Dream Lake
-                </span>
-                <p className="mt-1 font-romantic text-xl italic text-amber-50 sm:text-2xl">
-                  {sceneLocal < 0.52
-                    ? '“Every step beside you turns ordinary time into magic...”'
-                    : '“With you, even silence feels like my favorite song.”'}
-                </p>
-              </motion.div>
+                {sceneLocal < 0.52
+                  ? '“Every step beside you turns ordinary time into magic...”'
+                  : '“With you, even silence feels like my favorite song.”'}
+              </motion.p>
             )}
 
             {id === 'dinner' && (
-              <motion.div
+              <motion.p
                 key="cap-dinner"
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                className="glass-panel mx-auto max-w-lg rounded-2xl px-6 py-3 text-center"
+                exit={{ opacity: 0 }}
+                className="mx-auto max-w-2xl text-center font-romantic text-2xl italic text-amber-50/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-3xl"
               >
-                <span className="text-[10px] uppercase tracking-[0.28em] text-amber-200/80">
-                  Chapter IV · Candlelight & Skyline
-                </span>
-                <p className="mt-1 font-romantic text-xl italic text-white sm:text-2xl">
-                  Across a glowing table, watching your smile outshine the city lights.
-                </p>
-              </motion.div>
+                Across a glowing table, watching your smile outshine the city lights.
+              </motion.p>
             )}
 
             {id === 'proposal' && (
               <motion.div
                 key="cap-proposal"
-                initial={{ opacity: 0, y: 16 }}
+                initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
+                exit={{ opacity: 0, y: -8 }}
                 className="pointer-events-auto mx-auto w-full max-w-2xl"
               >
                 {!proposalAccepted ? (
                   sceneLocal >= 0.45 ? (
                     <div className="glass-panel rounded-3xl border-rose-200/25 px-6 py-5 text-center sm:px-8 sm:py-6">
-                      <span className="text-[10px] uppercase tracking-[0.3em] text-rose-200/80">
-                        Chapter V · For Forever
-                      </span>
-                      <div className="mt-2.5 space-y-1.5 font-romantic text-xl italic leading-snug text-white sm:text-2xl">
+                      <div className="space-y-1.5 font-romantic text-xl italic leading-snug text-white sm:text-2xl">
                         <p>Kirti, you make every moment of my life beautiful.</p>
                         <p>Will you make every New Year of my life special?</p>
                         <p className="font-semibold text-amber-200">
@@ -165,29 +145,24 @@ export function StoryOverlays({
                       </div>
                     </div>
                   ) : (
-                    <div className="glass-panel mx-auto max-w-md rounded-2xl px-6 py-3 text-center">
-                      <p className="font-romantic text-xl italic text-rose-100">
-                        Ashis is walking toward you beneath the fairy lights...
-                      </p>
-                    </div>
+                    <p className="mx-auto max-w-xl text-center font-romantic text-2xl italic text-rose-100 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
+                      Ashis is walking toward you beneath the fairy lights...
+                    </p>
                   )
                 ) : (
                   <motion.div
                     initial={{ scale: 0.92, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
-                    className="glass-panel mx-auto max-w-lg rounded-3xl border-amber-200/35 px-7 py-4 text-center"
+                    className="mx-auto max-w-lg text-center"
                   >
-                    <p className="glow-text-rose font-romantic text-3xl font-semibold text-white">
+                    <p className="glow-text-rose font-romantic text-3xl font-semibold text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)]">
                       She said “{proposalReplyLabel}”
-                    </p>
-                    <p className="mt-1 font-romantic text-lg italic text-amber-100/90">
-                      Forever starts right now... Heading into New Year 2027!
                     </p>
                     <button
                       onClick={() => onJumpToScene(5)}
-                      className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-amber-400/20 px-5 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-amber-100 transition hover:bg-amber-400/35"
+                      className="mt-2 inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-black/45 px-5 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-amber-100 backdrop-blur-md transition hover:bg-amber-400/30"
                     >
-                      Celebrate Now
+                      Continue to New Year 2027
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </motion.div>
@@ -196,27 +171,15 @@ export function StoryOverlays({
             )}
 
             {id === 'newyear' && (
-              <motion.div
+              <motion.p
                 key="cap-newyear"
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                className="pointer-events-auto glass-panel mx-auto flex max-w-md items-center gap-3.5 rounded-2xl px-4 py-2.5 text-left"
+                exit={{ opacity: 0 }}
+                className="glow-text-gold mx-auto max-w-2xl text-center font-romantic text-2xl italic text-amber-100 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-3xl"
               >
-                <img
-                  src="/images/couple-photo.jpg"
-                  alt="Ashis and Kirti"
-                  className="h-11 w-11 shrink-0 rounded-xl border border-amber-200/40 object-cover shadow-lg"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="font-display text-xs tracking-[0.18em] text-amber-200">
-                    HAPPY NEW YEAR 2027 · ASHIS ❤️ KIRTI
-                  </p>
-                  <p className="mt-0.5 font-romantic text-base italic text-rose-50/90">
-                    365 New Days, 365 New Reasons to Love You.
-                  </p>
-                </div>
-              </motion.div>
+                Ashis ❤️ Kirti · 365 New Days, 365 New Reasons to Love You.
+              </motion.p>
             )}
           </AnimatePresence>
         </div>

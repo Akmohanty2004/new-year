@@ -3,60 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CoupleMemoryFrame } from '../SharedAtmosphere';
 import { journeyRuntime, smoothstep } from '../../../state/journeyStore';
-import { getBarkTextures, getMarbleTextures } from '../../../utils/pbrTextures';
-
-function CherryBlossomTree({ position, scale = 1, rotY = 0, barkMaps, phase = 0 }) {
-  const canopyRef = useRef();
-  const clusters = useMemo(
-    () => [
-      [0, 4.1, 0, 1.5],
-      [-1.05, 3.6, 0.55, 1.15],
-      [1.1, 3.75, -0.45, 1.2],
-      [0.3, 4.75, 0.55, 1.1],
-      [-0.65, 4.5, -0.65, 1.05],
-    ],
-    []
-  );
-
-  useFrame(({ clock }) => {
-    if (!canopyRef.current) return;
-    canopyRef.current.rotation.z = Math.sin(clock.getElapsedTime() * 0.95 + phase) * 0.022;
-  });
-
-  return (
-    <group position={position} scale={scale} rotation={[0, rotY, 0]}>
-      <mesh castShadow receiveShadow position={[0, 1.7, 0]}>
-        <cylinderGeometry args={[0.18, 0.34, 3.4, 10]} />
-        <meshStandardMaterial map={barkMaps.map} normalMap={barkMaps.normalMap} roughness={0.9} />
-      </mesh>
-      <mesh castShadow position={[-0.48, 3.0, 0.2]} rotation={[0.25, 0, 0.55]}>
-        <cylinderGeometry args={[0.08, 0.14, 1.5, 8]} />
-        <meshStandardMaterial map={barkMaps.map} normalMap={barkMaps.normalMap} roughness={0.9} />
-      </mesh>
-      <mesh castShadow position={[0.48, 3.1, -0.15]} rotation={[-0.2, 0, -0.52]}>
-        <cylinderGeometry args={[0.08, 0.14, 1.5, 8]} />
-        <meshStandardMaterial map={barkMaps.map} normalMap={barkMaps.normalMap} roughness={0.9} />
-      </mesh>
-
-      {/* Smooth layered blossom clouds instead of angular low-poly rocks */}
-      <group ref={canopyRef}>
-        {clusters.map(([x, y, z, r], i) => (
-          <mesh key={i} castShadow position={[x, y, z]} scale={[1.22, 0.72, 1.22]}>
-            <sphereGeometry args={[r, 16, 12]} />
-            <meshPhysicalMaterial
-              color={i % 2 === 0 ? '#ffb7d5' : '#ffd6e8'}
-              emissive="#8c2e57"
-              emissiveIntensity={0.3}
-              roughness={0.72}
-              sheen={0.6}
-              sheenColor="#ffe6f0"
-            />
-          </mesh>
-        ))}
-      </group>
-    </group>
-  );
-}
+import { getMarbleTextures } from '../../../utils/pbrTextures';
+import { ForestFloorDetails, NaturalBranchingTrees, UndulatingTerrain, WindGrassField } from '../RealNature';
 
 function OrnateFountain({ position, marbleMaps }) {
   const dropletsRef = useRef();
@@ -200,9 +148,8 @@ function InstancedBloomingFlowers({ count = 42 }) {
   );
 }
 
-export function Scene2Journey() {
+export function Scene2Journey({ liteMode }) {
   const groupRef = useRef();
-  const barkMaps = useMemo(() => getBarkTextures('cherry', 2, 3), []);
   const carraraMaps = useMemo(() => getMarbleTextures('carrara', 2), []);
   const pathMaps = useMemo(() => getMarbleTextures('obsidian', 6), []);
 
@@ -213,16 +160,18 @@ export function Scene2Journey() {
     }
   });
 
-  const cherryTrees = useMemo(
+  const sakuraSpecs = useMemo(
     () => [
-      { pos: [-5.4, 0, -28], scale: 1.05, rotY: 0.3, phase: 0.1 },
-      { pos: [5.5, 0, -32], scale: 1.15, rotY: 1.4, phase: 1.2 },
-      { pos: [-6.0, 0, -39], scale: 1.25, rotY: 2.2, phase: 2.3 },
-      { pos: [6.2, 0, -44], scale: 1.1, rotY: 0.7, phase: 0.6 },
-      { pos: [-5.6, 0, -52], scale: 1.2, rotY: 1.8, phase: 1.7 },
-      { pos: [5.7, 0, -57], scale: 1.25, rotY: 2.9, phase: 2.6 },
-      { pos: [-5.2, 0, -65], scale: 1.1, rotY: 0.9, phase: 1.1 },
-      { pos: [5.3, 0, -67], scale: 1.15, rotY: 2.1, phase: 2.0 },
+      { x: -5.2, z: -28, scale: 1.08 },
+      { x: 5.5, z: -32, scale: 1.16 },
+      { x: -6.0, z: -39, scale: 1.25 },
+      { x: 6.2, z: -44, scale: 1.12 },
+      { x: -5.6, z: -52, scale: 1.22 },
+      { x: 5.7, z: -57, scale: 1.25 },
+      { x: -5.2, z: -65, scale: 1.14 },
+      { x: 5.3, z: -67, scale: 1.18 },
+      { x: -9.5, z: -36, scale: 1.32 },
+      { x: 9.6, z: -52, scale: 1.35 },
     ],
     []
   );
@@ -243,10 +192,11 @@ export function Scene2Journey() {
 
   return (
     <group ref={groupRef}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -46]} receiveShadow>
-        <planeGeometry args={[72, 56]} />
-        <meshStandardMaterial color="#10221e" normalMap={barkMaps.normalMap} normalScale={[0.2, 0.2]} roughness={0.92} />
-      </mesh>
+      <UndulatingTerrain zCenter={-46} width={76} length={56} />
+      <WindGrassField zMin={-72} zMax={-22} count={liteMode ? 1100 : 2600} />
+      <ForestFloorDetails zMin={-70} zMax={-22} />
+      <NaturalBranchingTrees specs={sakuraSpecs} tint="cherry" isSakura={true} />
+
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -46]} receiveShadow>
         <planeGeometry args={[3.2, 54]} />
         <meshStandardMaterial map={pathMaps.map} normalMap={pathMaps.normalMap} roughness={0.52} />
@@ -255,9 +205,6 @@ export function Scene2Journey() {
       <pointLight position={[0, 6, -38]} color="#ffb8d9" intensity={5.4} distance={30} />
       <pointLight position={[0, 6, -58]} color="#ffd5b8" intensity={5.4} distance={30} />
 
-      {cherryTrees.map((tr, i) => (
-        <CherryBlossomTree key={i} position={tr.pos} scale={tr.scale} rotY={tr.rotY} barkMaps={barkMaps} phase={tr.phase} />
-      ))}
       <OrnateFountain position={[4.7, 0, -47]} marbleMaps={carraraMaps} />
       {lanterns.map((pos, i) => (
         <GardenLantern key={i} position={pos} index={i} />

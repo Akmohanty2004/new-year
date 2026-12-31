@@ -10,9 +10,10 @@ import { AtmosphericDustMotes } from './RealisticShaders';
 import { Scene1Welcome } from './scenes/Scene1Welcome';
 import { Scene2Journey } from './scenes/Scene2Journey';
 import { Scene3Lake } from './scenes/Scene3Lake';
-import { DistantCitySkyline, Scene4Dinner } from './scenes/Scene4Dinner';
+import { Scene4Dinner } from './scenes/Scene4Dinner';
 import { Scene5Proposal } from './scenes/Scene5Proposal';
 import { Scene6NewYear } from './scenes/Scene6NewYear';
+import { RealisticCitySkyline } from './RealArchitecture';
 import { getSceneAtProgress, journeyRuntime, lerp, smoothstep } from '../../state/journeyStore';
 import { audioEngine } from '../../audio/AudioEngine';
 
@@ -193,11 +194,11 @@ export function CinematicWorld({ liteMode, onSceneChange, onCustomModelsDetected
       <Fireflies count={liteMode ? 65 : 130} />
       <AtmosphericDustMotes count={liteMode ? 90 : 240} />
       <FallingPetals count={liteMode ? 85 : 175} />
-      <FloatingHearts count={liteMode ? 18 : 34} />
-      <DistantCitySkyline />
+      <FloatingHearts count={liteMode ? 14 : 24} />
+      <RealisticCitySkyline />
 
-      <Scene1Welcome />
-      <Scene2Journey />
+      <Scene1Welcome liteMode={liteMode} />
+      <Scene2Journey liteMode={liteMode} />
       <Scene3Lake liteMode={liteMode} />
       <Scene4Dinner />
       <Scene5Proposal liteMode={liteMode} />

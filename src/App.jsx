@@ -215,7 +215,7 @@ export default function App() {
           <Canvas
             shadows
             dpr={liteMode ? [1, 1.1] : [1, 1.5]}
-            camera={{ position: [0, 2.35, 14.5], fov: 46, near: 0.1, far: 420 }}
+            camera={{ position: [0, 2.35, 14.5], fov: 40, near: 0.1, far: 420 }}
             gl={{
               antialias: true,
               powerPreference: 'high-performance',
@@ -245,11 +245,9 @@ export default function App() {
         onJumpToScene={handleJumpToScene}
       />
 
-      {/* Audio, Quality & Chapter Controls */}
+      {/* Audio, Quality & Auto-Play Controls */}
       <HudControls
         entered={entered}
-        activeSceneIndex={activeSceneIndex}
-        progressDisplay={progressDisplay}
         musicEnabled={musicEnabled}
         volume={volume}
         autoCruise={autoCruise}
@@ -258,7 +256,6 @@ export default function App() {
         onChangeVolume={handleChangeVolume}
         onToggleAutoCruise={handleToggleAutoCruise}
         onToggleLiteMode={() => setLiteMode((prev) => !prev)}
-        onJumpToScene={handleJumpToScene}
       />
 
       {/* Scrollable GSAP Narrative Timeline Track */}

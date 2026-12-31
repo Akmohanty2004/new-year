@@ -327,9 +327,114 @@ class RomanticAudioEngine {
     filter.connect(ambLevel);
     ambLevel.connect(this.ambienceGain);
 
+    // Subtle rustling leaves high-frequency wind shimmer
+    const rustleFilter = this.ctx.createBiquadFilter();
+    rustleFilter.type = 'highpass';
+    rustleFilter.frequency.value = 2400;
+    const rustleGain = this.ctx.createGain();
+    rustleGain.gain.value = 0.06;
+    noise.connect(rustleFilter);
+    rustleFilter.connect(rustleGain);
+    rustleGain.connect(this.ambienceGain);
+
     noise.start();
     lfo.start();
-    this.ambientNodes = { noise, filter, lfo, ambLevel };
+    this.ambientNodes = { noise, filter, lfo, ambLevel, rustleGain };
+    this.startNatureSoundsLoop();
+  }
+
+  startNatureSoundsLoop() {
+    if (this.natureTimer) clearInterval(this.natureTimer);
+    this.natureTimer = setInterval(() => {
+      if (!this.enabled || !this.ctx) return;
+      const sc = this.currentScene;
+      // Night crickets / insects in forest, garden & lake
+      if ((sc === 'welcome' || sc === 'journey' || sc === 'lake') && Math.random() > 0.35) {
+        this.playCricketChirp(Math.random() * 1.4 - 0.7);
+      }
+      // Occasional distant night bird in forest & garden
+      if ((sc === 'welcome' || sc === 'journey') && Math.random() > 0.8) {
+        this.playDistantBirdCall(Math.random() * 1.2 - 0.6);
+      }
+    }, 1800);
+  }
+
+  playCricketChirp(pan = 0) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 4150 + Math.random() * 350;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    for (let p = 0; p < 3; p++) {
+      const t0 = now + p * 0.055;
+      g.gain.linearRampToValueAtTime(0.025, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.042);
+    }
+    const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+    osc.connect(g);
+    if (panner) {
+      panner.pan.value = pan;
+      g.connect(panner);
+      panner.connect(this.ambienceGain);
+    } else {
+      g.connect(this.ambienceGain);
+    }
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  playDistantBirdCall(pan = 0) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(980, now);
+    osc.frequency.exponentialRampToValueAtTime(740, now + 0.28);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.032, now + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+    const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+    osc.connect(g);
+    if (panner) {
+      panner.pan.value = pan;
+      g.connect(panner);
+      if (this.reverbNode) panner.connect(this.reverbNode);
+      panner.connect(this.ambienceGain);
+    } else {
+      g.connect(this.ambienceGain);
+    }
+    osc.start(now);
+    osc.stop(now + 0.5);
+  }
+
+  playFootstep(surface = 'earth') {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const len = Math.floor(this.ctx.sampleRate * 0.09);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = surface === 'wood' ? 320 : surface === 'stone' ? 680 : 480;
+    filter.Q.value = surface === 'wood' ? 3.5 : 1.4;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(surface === 'wood' ? 0.055 : 0.04, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(this.ambienceGain);
+    src.start(now);
   }
 
   updateAmbienceTone(sceneId) {

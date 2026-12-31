@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { journeyRuntime } from '../../../state/journeyStore';
 import { RealisticCandleFlame } from '../RealisticShaders';
 import { getFabricTextures, getMarbleTextures } from '../../../utils/pbrTextures';
+import { RooftopBuildingShell } from '../RealArchitecture';
 
 function ProposalRoseArch({ position }) {
   const roseInstancedRef = useRef();
@@ -220,6 +221,8 @@ export function Scene5Proposal({ liteMode }) {
 
   return (
     <group ref={groupRef}>
+      <RooftopBuildingShell position={[0, 0.1, -204.5]} width={15.2} depth={16.2} />
+
       <mesh position={[0, 0.08, -184]} receiveShadow>
         <boxGeometry args={[4.2, 0.16, 16]} />
         <meshStandardMaterial map={marbleMaps.map} normalMap={marbleMaps.normalMap} roughness={0.48} />

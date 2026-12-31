@@ -1,8 +1,9 @@
-import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RealisticCandleFlame } from '../RealisticShaders';
-import { getFabricTextures, getMarbleTextures, getSkyscraperFacadeTexture } from '../../../utils/pbrTextures';
+import { getFabricTextures, getMarbleTextures } from '../../../utils/pbrTextures';
+import { RooftopBuildingShell } from '../RealArchitecture';
 import { journeyRuntime } from '../../../state/journeyStore';
 
 function AnimatedCandle({ position, height = 0.24, scale = 1, phase = 0 }) {
@@ -92,58 +93,6 @@ function HeartLightInstallation({ position }) {
   );
 }
 
-/**
- * Instanced 3D City Skyline Backdrop (2 draw calls total instead of 100+).
- */
-export function DistantCitySkyline() {
-  const facadeMaps = useMemo(() => getSkyscraperFacadeTexture(), []);
-  const buildingsRef = useRef();
-  const beaconsRef = useRef();
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const count = 64;
-
-  useLayoutEffect(() => {
-    for (let i = 0; i < count; i++) {
-      const x = -115 + i * 3.6 + ((i % 3) - 1) * 0.9;
-      const z = -312 - (i % 5) * 9;
-      const h = 16 + ((i * 19) % 38);
-      const w = 2.6 + (i % 4) * 0.85;
-      const d = 2.8 + (i % 3) * 0.9;
-      dummy.position.set(x, h * 0.5 - 6, z);
-      dummy.scale.set(w, h, d);
-      dummy.updateMatrix();
-      buildingsRef.current.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(x, h - 5.65, z);
-      dummy.scale.setScalar(i % 4 === 0 ? 0.22 : 0.0001);
-      dummy.updateMatrix();
-      beaconsRef.current.setMatrixAt(i, dummy.matrix);
-    }
-    buildingsRef.current.instanceMatrix.needsUpdate = true;
-    beaconsRef.current.instanceMatrix.needsUpdate = true;
-  }, [dummy]);
-
-  return (
-    <group>
-      <instancedMesh ref={buildingsRef} args={[null, null, count]}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial
-          map={facadeMaps.map}
-          emissive="#ffd699"
-          emissiveMap={facadeMaps.emissiveMap}
-          emissiveIntensity={0.95}
-          roughness={0.38}
-          metalness={0.28}
-        />
-      </instancedMesh>
-      <instancedMesh ref={beaconsRef} args={[null, null, count]}>
-        <sphereGeometry args={[1, 6, 6]} />
-        <meshBasicMaterial color="#ff92b0" toneMapped={false} />
-      </instancedMesh>
-    </group>
-  );
-}
-
 export function Scene4Dinner() {
   const groupRef = useRef();
   const marbleMaps = useMemo(() => getMarbleTextures('obsidian', 3), []);
@@ -171,6 +120,8 @@ export function Scene4Dinner() {
 
   return (
     <group ref={groupRef}>
+      <RooftopBuildingShell position={[0, 0, -152]} width={12.6} depth={15.2} />
+
       <mesh position={[0, 0.07, -152]} receiveShadow>
         <boxGeometry args={[12.5, 0.14, 15]} />
         <meshStandardMaterial map={marbleMaps.map} normalMap={marbleMaps.normalMap} roughness={0.42} metalness={0.16} />
@@ -179,19 +130,6 @@ export function Scene4Dinner() {
         <planeGeometry args={[3.4, 24]} />
         <meshStandardMaterial map={velvetMaps.map} normalMap={velvetMaps.normalMap} roughness={0.82} />
       </mesh>
-
-      {[-5.9, 5.9].map((x, idx) => (
-        <group key={idx} position={[x, 0.65, -152]}>
-          <mesh>
-            <boxGeometry args={[0.06, 0.9, 14.5]} />
-            <meshPhysicalMaterial color="#b4c8ff" transparent opacity={0.18} roughness={0.04} />
-          </mesh>
-          <mesh position={[0, 0.46, 0]}>
-            <boxGeometry args={[0.09, 0.05, 14.5]} />
-            <meshStandardMaterial color="#d8b467" metalness={0.9} roughness={0.18} />
-          </mesh>
-        </group>
-      ))}
 
       <group position={[0, 0.14, -152]}>
         <mesh castShadow position={[0, 0.38, 0]}>

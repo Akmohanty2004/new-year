@@ -106,14 +106,14 @@ export function getMarbleTextures(variant = 'obsidian', repeat = 2) {
         cImg.data[idx + 1] = Math.round(base - vein * 68);
         cImg.data[idx + 2] = Math.round(base - vein * 55);
       } else {
-        const base = 24 + n * 18;
-        cImg.data[idx] = Math.round(base + vein * 92);
-        cImg.data[idx + 1] = Math.round(base + vein * 68);
-        cImg.data[idx + 2] = Math.round(base + 8 + vein * 32);
+        const base = 26 + n * 18;
+        cImg.data[idx] = Math.round(base + vein * 88);
+        cImg.data[idx + 1] = Math.round(base + vein * 64);
+        cImg.data[idx + 2] = Math.round(base + 8 + vein * 30);
       }
       cImg.data[idx + 3] = 255;
 
-      const rVal = Math.round(isLight ? 72 + n * 42 : 140 + n * 40 - vein * 25);
+      const rVal = Math.round(isLight ? 72 + n * 42 : 138 + n * 40 - vein * 25);
       rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rVal;
       rImg.data[idx + 3] = 255;
     }
@@ -121,6 +121,64 @@ export function getMarbleTextures(variant = 'obsidian', repeat = 2) {
   cCtx.putImageData(cImg, 0, 0);
   rCtx.putImageData(rImg, 0, 0);
   const normalCanvas = heightToNormalCanvas(height, size, 1.3);
+
+  const result = {
+    map: createCanvasTex(colorCanvas, repeat, repeat, true),
+    roughnessMap: createCanvasTex(roughCanvas, repeat, repeat, false),
+    normalMap: createCanvasTex(normalCanvas, repeat, repeat, false),
+  };
+  textureCache.set(key, result);
+  return result;
+}
+
+export function getGroundTerrainTextures(repeat = 10) {
+  const key = `terrain-soil-${repeat}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const colorCanvas = document.createElement('canvas');
+  const roughCanvas = document.createElement('canvas');
+  colorCanvas.width = roughCanvas.width = size;
+  colorCanvas.height = roughCanvas.height = size;
+  const cCtx = colorCanvas.getContext('2d');
+  const rCtx = roughCanvas.getContext('2d');
+  const cImg = cCtx.createImageData(size, size);
+  const rImg = rCtx.createImageData(size, size);
+  const height = new Float32Array(size * size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * 8;
+      const v = (y / size) * 8;
+      const n = fbm(u, v, 3, 103);
+      const moss = fbm(u * 1.8, v * 1.8, 3, 211);
+      const pebble = seededNoise(x, y, 77);
+      const h = n * 0.65 + moss * 0.25 + pebble * 0.1;
+      height[y * size + x] = h;
+      const idx = (y * size + x) * 4;
+
+      const mossMix = Math.max(0, Math.min(1, (moss - 0.42) * 2.8));
+      const earthR = 32 + n * 24 + pebble * 10;
+      const earthG = 26 + n * 18 + pebble * 8;
+      const earthB = 20 + n * 12;
+
+      const mossR = 20 + n * 16;
+      const mossG = 46 + moss * 26;
+      const mossB = 26 + n * 12;
+
+      cImg.data[idx] = Math.round(earthR * (1 - mossMix) + mossR * mossMix);
+      cImg.data[idx + 1] = Math.round(earthG * (1 - mossMix) + mossG * mossMix);
+      cImg.data[idx + 2] = Math.round(earthB * (1 - mossMix) + mossB * mossMix);
+      cImg.data[idx + 3] = 255;
+
+      const rv = Math.round(205 + pebble * 35);
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rv;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+  cCtx.putImageData(cImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+  const normalCanvas = heightToNormalCanvas(height, size, 2.8);
 
   const result = {
     map: createCanvasTex(colorCanvas, repeat, repeat, true),
@@ -146,27 +204,27 @@ export function getBarkTextures(tint = 'forest', repeatX = 2, repeatY = 3) {
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const u = (x / size) * 12;
-      const v = (y / size) * 3.5;
+      const u = (x / size) * 14;
+      const v = (y / size) * 3.2;
       const ridge = fbm(u, v, 3, 71);
-      const h = ridge * 0.7 + Math.sin(u * 3.1 + ridge * 3.5) * 0.15;
+      const h = ridge * 0.72 + Math.sin(u * 3.4 + ridge * 3.8) * 0.16;
       height[y * size + x] = h;
       const idx = (y * size + x) * 4;
 
       if (isCherry) {
-        img.data[idx] = Math.round(56 + h * 42);
-        img.data[idx + 1] = Math.round(32 + h * 26);
-        img.data[idx + 2] = Math.round(38 + h * 24);
+        img.data[idx] = Math.round(58 + h * 44);
+        img.data[idx + 1] = Math.round(34 + h * 28);
+        img.data[idx + 2] = Math.round(40 + h * 24);
       } else {
-        img.data[idx] = Math.round(36 + h * 36);
-        img.data[idx + 1] = Math.round(28 + h * 30);
-        img.data[idx + 2] = Math.round(24 + h * 22);
+        img.data[idx] = Math.round(38 + h * 36);
+        img.data[idx + 1] = Math.round(30 + h * 30);
+        img.data[idx + 2] = Math.round(25 + h * 22);
       }
       img.data[idx + 3] = 255;
     }
   }
   ctx.putImageData(img, 0, 0);
-  const normalCanvas = heightToNormalCanvas(height, size, 3.2);
+  const normalCanvas = heightToNormalCanvas(height, size, 3.6);
 
   const result = {
     map: createCanvasTex(colorCanvas, repeatX, repeatY, true),
@@ -174,6 +232,107 @@ export function getBarkTextures(tint = 'forest', repeatX = 2, repeatY = 3) {
   };
   textureCache.set(key, result);
   return result;
+}
+
+export function getLeafTexture(isSakura = false) {
+  const key = `leaf-alpha-${isSakura ? 'sakura' : 'forest'}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+
+  if (isSakura) {
+    // Cluster of 4 delicate blossom petals on one alpha card
+    const petals = [
+      [64, 34, 0, 26, 20],
+      [94, 62, 1.3, 24, 19],
+      [64, 92, 0.2, 25, 20],
+      [34, 62, -1.2, 24, 19],
+    ];
+    petals.forEach(([px, py, rot, rx, ry], idx) => {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+      g.addColorStop(0, idx % 2 === 0 ? '#ffeaf2' : '#ffd1e3');
+      g.addColorStop(1, '#f499be');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  } else {
+    // Realistic pointed leaf cluster on an alpha-masked card
+    const leaves = [
+      [64, 52, 0, 22, 46],
+      [42, 68, -0.55, 18, 38],
+      [86, 68, 0.55, 18, 38],
+    ];
+    leaves.forEach(([lx, ly, rot, rx, ry]) => {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(rot);
+      const g = ctx.createLinearGradient(0, -ry, 0, ry);
+      g.addColorStop(0, '#4a7a56');
+      g.addColorStop(0.5, '#2b5239');
+      g.addColorStop(1, '#1a3625');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -ry);
+      ctx.quadraticCurveTo(rx, -ry * 0.2, rx * 0.85, ry * 0.35);
+      ctx.quadraticCurveTo(0, ry, 0, ry);
+      ctx.quadraticCurveTo(0, ry, -rx * 0.85, ry * 0.35);
+      ctx.quadraticCurveTo(-rx, -ry * 0.2, 0, -ry);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(130, 185, 140, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -ry * 0.8);
+      ctx.lineTo(0, ry * 0.85);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+export function getMoonTexture() {
+  const key = 'lunar-surface';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * 5;
+      const v = (y / size) * 5;
+      const maria = fbm(u, v, 4, 151);
+      const craters = fbm(u * 3.4, v * 3.4, 3, 277);
+      const shade = 190 + maria * 55 - (1 - craters) * 28;
+      const idx = (y * size + x) * 4;
+      img.data[idx] = Math.min(255, Math.round(shade * 1.0));
+      img.data[idx + 1] = Math.min(255, Math.round(shade * 0.98));
+      img.data[idx + 2] = Math.min(255, Math.round(shade * 0.93));
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
 }
 
 export function getSkinPoreTextures() {
@@ -251,48 +410,85 @@ export function getFabricTextures(baseHex = '#1b243b', stripeHex = null, repeatX
   return result;
 }
 
-export function getSkyscraperFacadeTexture() {
-  const key = 'skyscraper-facade-v3';
+/**
+ * Architectural Glass Curtain-Wall & Warm Interior Depth Texture for Realistic Buildings.
+ */
+export function getArchitecturalGlassTextures(repeatX = 2, repeatY = 4) {
+  const key = `arch-glass-${repeatX}-${repeatY}`;
   if (textureCache.has(key)) return textureCache.get(key);
 
-  const w = 128;
-  const h = 256;
+  const w = 256;
+  const h = 512;
   const colorCanvas = document.createElement('canvas');
   const emissiveCanvas = document.createElement('canvas');
-  colorCanvas.width = emissiveCanvas.width = w;
-  colorCanvas.height = emissiveCanvas.height = h;
+  const roughCanvas = document.createElement('canvas');
+  colorCanvas.width = emissiveCanvas.width = roughCanvas.width = w;
+  colorCanvas.height = emissiveCanvas.height = roughCanvas.height = h;
+
   const cCtx = colorCanvas.getContext('2d');
   const eCtx = emissiveCanvas.getContext('2d');
+  const rCtx = roughCanvas.getContext('2d');
 
-  cCtx.fillStyle = '#091020';
+  // Dark steel mullions & architectural spandrel bands
+  cCtx.fillStyle = '#0c1322';
   cCtx.fillRect(0, 0, w, h);
   eCtx.fillStyle = '#000000';
   eCtx.fillRect(0, 0, w, h);
+  rCtx.fillStyle = '#686868';
+  rCtx.fillRect(0, 0, w, h);
 
-  for (let y = 6; y < h - 6; y += 10) {
-    const floorLitProb = 0.35 + seededNoise(y, 7, 19) * 0.42;
-    for (let x = 6; x < w - 6; x += 10) {
-      cCtx.fillStyle = '#121d36';
-      cCtx.fillRect(x, y, 6, 6);
-      if (seededNoise(x, y, 41) < floorLitProb) {
-        const tone = seededNoise(x, y, 83);
-        const col =
-          tone < 0.65
-            ? `rgba(255, 220, 158, ${0.55 + tone * 0.4})`
-            : tone < 0.88
-            ? 'rgba(170, 215, 255, 0.68)'
-            : 'rgba(255, 172, 200, 0.6)';
-        eCtx.fillStyle = col;
-        eCtx.fillRect(x + 1, y + 1, 5, 5);
-        cCtx.fillStyle = col;
-        cCtx.fillRect(x + 1, y + 1, 5, 5);
+  const cols = 8;
+  const rows = 24;
+  const cw = w / cols;
+  const ch = h / rows;
+
+  for (let r = 0; r < rows; r++) {
+    // Structural spandrel divider every floor
+    cCtx.fillStyle = '#141e33';
+    cCtx.fillRect(0, r * ch, w, 4);
+    rCtx.fillStyle = '#a0a0a0';
+    rCtx.fillRect(0, r * ch, w, 4);
+
+    const floorActivity = 0.22 + seededNoise(r, 11, 31) * 0.55;
+    for (let c = 0; c < cols; c++) {
+      const wx = c * cw + 3;
+      const wy = r * ch + 5;
+      const ww = cw - 5;
+      const wh = ch - 7;
+
+      // Reflective glass pane
+      cCtx.fillStyle = '#17253f';
+      cCtx.fillRect(wx, wy, ww, wh);
+      rCtx.fillStyle = '#1f1f1f';
+      rCtx.fillRect(wx, wy, ww, wh);
+
+      const litSeed = seededNoise(c, r, 67);
+      if (litSeed < floorActivity) {
+        const roomTint = seededNoise(c + 5, r + 9, 101);
+        const warmGlow =
+          roomTint < 0.72
+            ? `rgba(255, 212, 148, ${0.42 + roomTint * 0.45})`
+            : roomTint < 0.9
+            ? `rgba(182, 220, 255, ${0.35 + roomTint * 0.35})`
+            : `rgba(255, 190, 210, 0.45)`;
+
+        const grad = eCtx.createLinearGradient(wx, wy, wx, wy + wh);
+        grad.addColorStop(0, warmGlow);
+        grad.addColorStop(0.75, warmGlow);
+        grad.addColorStop(1, 'rgba(20, 24, 38, 0.25)');
+        eCtx.fillStyle = grad;
+        eCtx.fillRect(wx + 1, wy + 1, ww - 2, wh - 2);
+
+        cCtx.fillStyle = warmGlow;
+        cCtx.fillRect(wx + 1, wy + 1, ww - 2, wh - 2);
       }
     }
   }
 
   const result = {
-    map: createCanvasTex(colorCanvas, 1, 1, true),
-    emissiveMap: createCanvasTex(emissiveCanvas, 1, 1, true),
+    map: createCanvasTex(colorCanvas, repeatX, repeatY, true),
+    emissiveMap: createCanvasTex(emissiveCanvas, repeatX, repeatY, true),
+    roughnessMap: createCanvasTex(roughCanvas, repeatX, repeatY, false),
   };
   textureCache.set(key, result);
   return result;

@@ -6,6 +6,7 @@ import { audioEngine } from '../../../audio/AudioEngine';
 import { createHeartGeometry } from '../CharacterSystem';
 import { journeyRuntime } from '../../../state/journeyStore';
 import { getMarbleTextures } from '../../../utils/pbrTextures';
+import { RooftopBuildingShell } from '../RealArchitecture';
 
 const FIREWORK_PALETTES = [
   ['#ffd966', '#fff6cc'],
@@ -306,6 +307,8 @@ export function Scene6NewYear({ liteMode }) {
 
   return (
     <group ref={groupRef}>
+      <RooftopBuildingShell position={[0, 0.05, -256]} width={16.5} depth={17} />
+
       <mesh position={[0, 0.14, -234]} receiveShadow>
         <boxGeometry args={[4.5, 0.2, 22]} />
         <meshStandardMaterial map={obsidianMaps.map} normalMap={obsidianMaps.normalMap} roughness={0.72} />
