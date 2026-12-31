@@ -81,9 +81,7 @@ function FastReflectiveLakeWater() {
         },
         vertexShader: `
           varying vec3 vWorldPos;
-          varying vec2 vUv;
           void main() {
-            vUv = uv;
             vec4 wp = modelMatrix * vec4(position, 1.0);
             vWorldPos = wp.xyz;
             gl_Position = projectionMatrix * viewMatrix * wp;
@@ -92,29 +90,33 @@ function FastReflectiveLakeWater() {
         fragmentShader: `
           uniform float uTime;
           varying vec3 vWorldPos;
-          varying vec2 vUv;
 
           void main() {
             vec2 p = vWorldPos.xz;
-            // Multi-frequency animated wave normal perturbation
-            float w1 = sin(p.x * 1.9 + uTime * 1.1) * cos(p.y * 1.7 - uTime * 0.85);
-            float w2 = sin(p.x * 3.7 - uTime * 1.4 + p.y * 2.3) * 0.5;
-            float ripple = (w1 + w2) * 0.5;
+            // Multi-octave wave normal perturbation
+            float nx = cos(p.x * 2.1 + uTime * 1.15) * 0.14 + sin(p.x * 4.7 - p.y * 2.4 + uTime * 1.6) * 0.08;
+            float nz = sin(p.y * 1.9 - uTime * 0.95) * 0.14 + cos(p.y * 4.1 + p.x * 2.6 - uTime * 1.4) * 0.08;
+            vec3 N = normalize(vec3(nx, 1.0, nz));
+            vec3 V = normalize(cameraPosition - vWorldPos);
 
-            // Deep midnight lake color
-            vec3 waterBase = mix(vec3(0.025, 0.06, 0.14), vec3(0.055, 0.12, 0.24), 0.5 + 0.5 * ripple);
+            // Physical Schlick Fresnel sky reflection
+            float fresnel = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(N, V)), 4.5);
+            vec3 deepWater = vec3(0.018, 0.042, 0.095);
+            vec3 nightSkyRefl = vec3(0.085, 0.14, 0.28);
+            vec3 col = mix(deepWater, nightSkyRefl, clamp(fresnel * 1.25, 0.0, 1.0));
 
-            // Moonlight reflection column across ripples
-            float moonDist = abs(p.x - 1.5 - ripple * 1.8);
-            float moonRibbon = exp(-moonDist * moonDist * 0.14) * (0.45 + 0.55 * max(0.0, ripple));
-            waterBase += vec3(0.65, 0.78, 0.98) * moonRibbon * 0.58;
+            // Sharp Blinn-Phong moonlight specular sparkle glints across ripples
+            vec3 L = normalize(vec3(0.2, 0.38, -0.9));
+            vec3 H = normalize(L + V);
+            float spec = pow(max(0.0, dot(N, H)), 96.0);
+            float softMoon = exp(-pow((p.x - 1.2 - nx * 7.5) * 0.22, 2.0));
+            col += vec3(0.85, 0.92, 1.0) * (spec * 1.4 + softMoon * 0.18);
 
-            // Warm bridge & floating candle golden shimmer along bridge center
-            float bridgeDist = abs(p.x) - 1.4;
-            float warmGlow = exp(-max(0.0, bridgeDist) * 0.45) * exp(-abs(p.y + 97.0) * 0.06);
-            waterBase += vec3(0.85, 0.55, 0.28) * warmGlow * (0.35 + 0.25 * ripple);
+            // Warm golden reflection shimmer from the lit bridge & floating lanterns
+            float bridgeGlow = exp(-max(0.0, abs(p.x) - 1.4) * 0.42) * exp(-abs(p.y + 97.0) * 0.055);
+            col += vec3(0.95, 0.62, 0.28) * bridgeGlow * (0.35 + 0.45 * abs(nx) * 4.0);
 
-            gl_FragColor = vec4(waterBase, 1.0);
+            gl_FragColor = vec4(col, 1.0);
           }
         `,
       }),

@@ -189,10 +189,16 @@ export function Scene2Journey({ liteMode }) {
       <ForestFloorDetails zMin={-70} zMax={-22} />
       <NaturalBranchingTrees specs={sakuraSpecs} tint="cherry" isSakura={true} />
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -46]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -46]}>
         <planeGeometry args={[3.2, 54]} />
         <meshStandardMaterial map={pathMaps.map} normalMap={pathMaps.normalMap} roughness={0.52} />
       </mesh>
+      {[-1.66, 1.66].map((cx, i) => (
+        <mesh key={`gcurb-${i}`} position={[cx, 0.05, -46]}>
+          <boxGeometry args={[0.16, 0.1, 54]} />
+          <meshStandardMaterial map={carraraMaps.map} normalMap={carraraMaps.normalMap} roughness={0.62} />
+        </mesh>
+      ))}
 
       <pointLight position={[0, 6, -38]} color="#ffb8d9" intensity={5.4} distance={30} />
       <pointLight position={[0, 6, -58]} color="#ffd5b8" intensity={5.4} distance={30} />

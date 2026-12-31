@@ -170,10 +170,16 @@ export function Scene1Welcome({ liteMode }) {
       <VolumetricMoonBeam position={[-2.2, 6.8, 2]} rotation={[0.18, 0, -0.32]} radius={3.5} height={16} />
       <VolumetricMoonBeam position={[2.6, 7.2, -4]} rotation={[0.18, 0, -0.28]} radius={3.5} height={16} />
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -4]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -4]}>
         <planeGeometry args={[2.5, 36]} />
-        <meshStandardMaterial map={stoneMaps.map} normalMap={stoneMaps.normalMap} emissive="#47669c" emissiveIntensity={0.32} roughness={0.55} />
+        <meshStandardMaterial map={stoneMaps.map} normalMap={stoneMaps.normalMap} emissive="#47669c" emissiveIntensity={0.28} roughness={0.58} />
       </mesh>
+      {[-1.32, 1.32].map((cx, i) => (
+        <mesh key={`curb-${i}`} position={[cx, 0.04, -4]}>
+          <boxGeometry args={[0.14, 0.08, 36]} />
+          <meshStandardMaterial map={stoneMaps.map} normalMap={stoneMaps.normalMap} roughness={0.75} />
+        </mesh>
+      ))}
       <InstancedSteppingStones stoneMaps={stoneMaps} />
       <InstancedForestFlowers />
 

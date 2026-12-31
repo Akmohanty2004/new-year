@@ -60,6 +60,23 @@ function ProposalRoseArch({ position }) {
 function FairyLightsCanopy({ count = 1200, centerZ = -204.5 }) {
   const pointsRef = useRef();
 
+  // Physical timber-and-steel rooftop pergola posts + catenary support cables
+  const cableGeometries = useMemo(() => {
+    const arr = [];
+    for (let stringIdx = 0; stringIdx < 10; stringIdx++) {
+      const z = centerZ - 6 + stringIdx * 1.35;
+      const pts = [];
+      for (let k = 0; k <= 12; k++) {
+        const t = k / 12;
+        const x = -6.5 + t * 13;
+        const sag = -Math.sin(t * Math.PI) * 1.15;
+        pts.push(new THREE.Vector3(x, 4.6 + sag, z));
+      }
+      arr.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.012, 5, false));
+    }
+    return arr;
+  }, [centerZ]);
+
   const { positions, colors } = useMemo(() => {
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
@@ -132,12 +149,34 @@ function FairyLightsCanopy({ count = 1200, centerZ = -204.5 }) {
   });
 
   return (
-    <points ref={pointsRef} material={shaderMat}>
-      <bufferGeometry>
-        <bufferAttribute attach="attributes-position" count={count} array={positions} itemSize={3} />
-        <bufferAttribute attach="attributes-color" count={count} array={colors} itemSize={3} />
-      </bufferGeometry>
-    </points>
+    <group>
+      {/* Physical Pergola Posts & Catenary String Cables */}
+      {[-6.5, 6.5].map((px, i) =>
+        [-210.5, -204.5, -198.5].map((pz, j) => (
+          <mesh key={`post-${i}-${j}`} position={[px, 2.4, pz]}>
+            <cylinderGeometry args={[0.07, 0.09, 4.6, 8]} />
+            <meshStandardMaterial color="#1e1a24" metalness={0.5} roughness={0.45} />
+          </mesh>
+        ))
+      )}
+      {[-6.5, 6.5].map((px, i) => (
+        <mesh key={`beam-${i}`} position={[px, 4.62, centerZ]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.06, 0.06, 12.6, 8]} />
+          <meshStandardMaterial color="#1e1a24" metalness={0.5} roughness={0.45} />
+        </mesh>
+      ))}
+      {cableGeometries.map((geo, k) => (
+        <mesh key={`cable-${k}`} geometry={geo}>
+          <meshStandardMaterial color="#16141a" roughness={0.7} />
+        </mesh>
+      ))}
+      <points ref={pointsRef} material={shaderMat}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" count={count} array={positions} itemSize={3} />
+          <bufferAttribute attach="attributes-color" count={count} array={colors} itemSize={3} />
+        </bufferGeometry>
+      </points>
+    </group>
   );
 }
 
