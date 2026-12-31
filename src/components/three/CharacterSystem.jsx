@@ -107,26 +107,43 @@ function GltfRiggedCharacter({ url, poseStateRef, isAshis, ringOpenRef, ringVisi
   const mixerRef = useRef(null);
   const actionsRef = useRef({});
   const bonesRef = useRef({});
+  const restHipsYRef = useRef(null);
   const morphMeshesRef = useRef([]);
+  const [fitTransform, setFitTransform] = useState({ scale: 1, offsetY: 0 });
 
   useEffect(() => {
     const bones = {};
     const morphMeshes = [];
     cloned.traverse((obj) => {
       if (obj.isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
+        obj.frustumCulled = false;
         if (obj.morphTargetDictionary && obj.morphTargetInfluences) {
-          morphMeshes.push(obj);
+          const lowerDict = {};
+          Object.entries(obj.morphTargetDictionary).forEach(([k, idx]) => {
+            lowerDict[k.toLowerCase()] = idx;
+          });
+          morphMeshes.push({ mesh: obj, lowerDict });
         }
       }
       if (obj.isBone) {
-        const n = obj.name.toLowerCase().replace(/^mixamorig:?/, '');
+        const n = obj.name.toLowerCase().replace(/^mixamorig\d*:?/, '').replace(/[^a-z0-9]/g, '');
         bones[n] = obj;
+        if (n === 'hips' && restHipsYRef.current === null) {
+          restHipsYRef.current = obj.position.y;
+        }
       }
     });
     bonesRef.current = bones;
     morphMeshesRef.current = morphMeshes;
+
+    // Auto-normalize any exported GLB scale (meters or centimeters) to human height and snap feet to y=0
+    const box = new THREE.Box3().setFromObject(cloned);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const targetHeight = isAshis ? 1.76 : 1.63;
+    const scale = size.y > 0.05 ? targetHeight / size.y : 1;
+    const offsetY = -box.min.y * scale;
+    setFitTransform({ scale, offsetY });
 
     if (gltf.animations && gltf.animations.length > 0) {
       const mixer = new THREE.AnimationMixer(cloned);
@@ -138,7 +155,7 @@ function GltfRiggedCharacter({ url, poseStateRef, isAshis, ringOpenRef, ringVisi
     return () => {
       if (mixerRef.current) mixerRef.current.stopAllAction();
     };
-  }, [cloned, gltf.animations]);
+  }, [cloned, gltf.animations, isAshis]);
 
   useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
@@ -153,70 +170,152 @@ function GltfRiggedCharacter({ url, poseStateRef, isAshis, ringOpenRef, ringVisi
       return null;
     };
 
+    const hips = findBone('hips');
     const head = findBone('head');
-    const spine = findBone('spine1', 'spine', 'chest');
+    const spine = findBone('spine1', 'spine2', 'spine', 'chest');
     const lArm = findBone('leftarm', 'leftupperarm');
     const rArm = findBone('rightarm', 'rightupperarm');
+    const lFore = findBone('leftforearm', 'leftlowerarm');
+    const rFore = findBone('rightforearm', 'rightlowerarm');
     const lUpLeg = findBone('leftupleg', 'leftthigh');
     const rUpLeg = findBone('rightupleg', 'rightthigh');
     const lLeg = findBone('leftleg', 'leftshin');
     const rLeg = findBone('rightleg', 'rightshin');
 
-    if (head) {
-      head.rotation.y = lerp(head.rotation.y, state.lookYaw, 0.1);
-      head.rotation.x = lerp(head.rotation.x, state.lookPitch + Math.sin(t * 1.4) * 0.025, 0.1);
+    const d = Math.min(1, delta * 9);
+
+    if (hips && restHipsYRef.current !== null) {
+      let targetHipScaleY = 1.0;
+      if (state.mode === 'sit') targetHipScaleY = 0.56;
+      else if (state.mode === 'kneel' && isAshis) targetHipScaleY = 0.6;
+      else if (state.mode === 'walk') targetHipScaleY = 1.0 + Math.abs(Math.sin(state.walkPhase)) * 0.02;
+      hips.position.y = lerp(hips.position.y, restHipsYRef.current * targetHipScaleY, d);
     }
-    if (spine && state.mode === 'sit') spine.rotation.x = lerp(spine.rotation.x, 0.08, 0.1);
+
+    if (head) {
+      head.rotation.y = lerp(head.rotation.y, state.lookYaw, d);
+      head.rotation.x = lerp(head.rotation.x, state.lookPitch + Math.sin(t * 1.4) * 0.025, d);
+    }
+    if (spine) {
+      const targetSpineX = state.mode === 'sit' ? -0.05 : state.mode === 'kneel' ? 0.06 : 0.02;
+      spine.rotation.x = lerp(spine.rotation.x, targetSpineX, d);
+    }
+
     if (lUpLeg && rUpLeg && lLeg && rLeg) {
+      let lUpX = 0;
+      let rUpX = 0;
+      let lShinX = 0.03;
+      let rShinX = 0.03;
       if (state.mode === 'walk') {
         const phase = state.walkPhase;
-        lUpLeg.rotation.x = Math.sin(phase) * 0.35;
-        rUpLeg.rotation.x = -Math.sin(phase) * 0.35;
-        lLeg.rotation.x = Math.max(0, -Math.cos(phase)) * 0.45;
-        rLeg.rotation.x = Math.max(0, Math.cos(phase)) * 0.45;
+        lUpX = Math.sin(phase) * 0.36;
+        rUpX = -Math.sin(phase) * 0.36;
+        lShinX = Math.max(0, -Math.cos(phase)) * 0.48;
+        rShinX = Math.max(0, Math.cos(phase)) * 0.48;
       } else if (state.mode === 'sit') {
-        lUpLeg.rotation.x = -1.45;
-        rUpLeg.rotation.x = -1.45;
-        lLeg.rotation.x = 1.45;
-        rLeg.rotation.x = 1.45;
+        lUpX = -1.46;
+        rUpX = -1.46;
+        lShinX = 1.46;
+        rShinX = 1.46;
       } else if (state.mode === 'kneel' && isAshis) {
-        lUpLeg.rotation.x = -1.35;
-        lLeg.rotation.x = 1.4;
-        rUpLeg.rotation.x = 0.22;
-        rLeg.rotation.x = 1.45;
+        lUpX = -1.32;
+        lShinX = 1.38;
+        rUpX = 0.24;
+        rShinX = 1.42;
       }
+      lUpLeg.rotation.x = lerp(lUpLeg.rotation.x, lUpX, d);
+      rUpLeg.rotation.x = lerp(rUpLeg.rotation.x, rUpX, d);
+      lLeg.rotation.x = lerp(lLeg.rotation.x, lShinX, d);
+      rLeg.rotation.x = lerp(rLeg.rotation.x, rShinX, d);
     }
+
+    // Bring arms down naturally from standard T-pose (~1.18 rad) and pose per scene
     if (lArm && rArm) {
+      let lArmX = 0.06;
+      let rArmX = 0.06;
+      let lArmZ = -1.18;
+      let rArmZ = 1.18;
+      let lForeZ = -0.15;
+      let rForeZ = 0.15;
+      let lForeX = -0.18;
+      let rForeX = -0.18;
+
       if (state.mode === 'walk') {
-        lArm.rotation.x = -Math.sin(state.walkPhase) * 0.24;
-        rArm.rotation.x = Math.sin(state.walkPhase) * 0.24;
+        lArmX = -Math.sin(state.walkPhase) * 0.24;
+        rArmX = Math.sin(state.walkPhase) * 0.24;
+      } else if (state.mode === 'sit') {
+        lArmX = -0.45;
+        rArmX = -0.48;
+        lForeX = -0.85;
+        rForeX = -0.85;
+      } else if (state.mode === 'kneel' && isAshis) {
+        rArmX = -0.88;
+        rArmZ = 1.05;
+        rForeX = -0.52;
+        lArmX = -0.52;
+        lForeX = -0.65;
       } else if (state.mode === 'surprisedHappy' && !isAshis) {
-        lArm.rotation.x = -0.85;
-        rArm.rotation.x = -0.85;
+        lArmX = -0.85;
+        rArmX = -0.85;
+        lArmZ = -0.92;
+        rArmZ = 0.92;
+        lForeX = -1.25;
+        rForeX = -1.25;
       } else if (state.mode === 'hug') {
-        lArm.rotation.x = -0.78;
-        rArm.rotation.x = -0.78;
+        lArmX = -0.78;
+        rArmX = -0.78;
+        lArmZ = -0.95;
+        rArmZ = 0.95;
+        lForeX = -0.75;
+        rForeX = -0.75;
       } else if (state.mode === 'celebrate') {
-        lArm.rotation.z = 0.35 + Math.sin(t * 3) * 0.1;
-        rArm.rotation.z = -0.35 - Math.sin(t * 3) * 0.1;
+        lArmZ = -0.75 + Math.sin(t * 2.5) * 0.08;
+        rArmZ = 0.75 - Math.sin(t * 2.5) * 0.08;
+        lArmX = -0.35;
+        rArmX = -0.35;
+      }
+
+      lArm.rotation.x = lerp(lArm.rotation.x, lArmX, d);
+      rArm.rotation.x = lerp(rArm.rotation.x, rArmX, d);
+      lArm.rotation.z = lerp(lArm.rotation.z, lArmZ, d);
+      rArm.rotation.z = lerp(rArm.rotation.z, rArmZ, d);
+      if (lFore) {
+        lFore.rotation.x = lerp(lFore.rotation.x, lForeX, d);
+        lFore.rotation.z = lerp(lFore.rotation.z, lForeZ, d);
+      }
+      if (rFore) {
+        rFore.rotation.x = lerp(rFore.rotation.x, rForeX, d);
+        rFore.rotation.z = lerp(rFore.rotation.z, rForeZ, d);
       }
     }
 
-    morphMeshesRef.current.forEach((mesh) => {
-      const dict = mesh.morphTargetDictionary;
+    // Drive facial expressions & involuntary blinking via morph targets
+    const blinkCycle = (t + (isAshis ? 0 : 1.7)) % 3.9;
+    const blinkVal = blinkCycle > 3.74 ? Math.sin(((blinkCycle - 3.74) / 0.16) * Math.PI) : 0;
+
+    morphMeshesRef.current.forEach(({ mesh, lowerDict }) => {
       const inf = mesh.morphTargetInfluences;
       ['mouthsmile', 'mouthsmileleft', 'mouthsmileright', 'smile'].forEach((k) => {
-        if (dict[k] !== undefined) inf[dict[k]] = state.smile;
+        if (lowerDict[k] !== undefined) inf[lowerDict[k]] = state.smile;
       });
       ['jawopen', 'mouthopen'].forEach((k) => {
-        if (dict[k] !== undefined) inf[dict[k]] = state.surprise * 0.4;
+        if (lowerDict[k] !== undefined) inf[lowerDict[k]] = state.surprise * 0.35;
+      });
+      ['eyeblinkleft', 'eyeblinkright', 'eyesclosed', 'blink'].forEach((k) => {
+        if (lowerDict[k] !== undefined) inf[lowerDict[k]] = blinkVal;
       });
     });
   });
 
   return (
     <group>
-      <primitive object={cloned} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+        <circleGeometry args={[0.36, 18]} />
+        <meshBasicMaterial color="#020308" transparent opacity={0.42} depthWrite={false} />
+      </mesh>
+      <group position={[0, fitTransform.offsetY, 0]} scale={fitTransform.scale}>
+        <primitive object={cloned} />
+      </group>
       {isAshis && (
         <group position={[0.08, 0.92, 0.42]}>
           <ProposalRingBox openAmountRef={ringOpenRef} visibleRef={ringVisibleRef} />
