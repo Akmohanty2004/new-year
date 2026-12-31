@@ -1054,141 +1054,177 @@ export function CoupleDirector({ onCustomModelsDetected }) {
         surprise: 0,
       };
     } else if (p < 0.68) {
-      ay = 0.14;
-      ky = 0.14;
-      ax = -0.92;
-      az = -152;
-      kx = 0.92;
-      kz = -152;
-      aRotY = Math.PI * 0.5;
-      kRotY = -Math.PI * 0.5;
+      const walkToTable = smoothstep(0.51, 0.545, p);
+      ay = lerp(0, 0.14, walkToTable);
+      ky = lerp(0, 0.14, walkToTable);
+      ax = lerp(-0.34, -0.92, walkToTable);
+      kx = lerp(0.34, 0.92, walkToTable);
+      az = lerp(-120, -152, walkToTable);
+      kz = lerp(-120, -152, walkToTable);
+      aRotY = lerp(Math.PI, Math.PI * 0.5, walkToTable);
+      kRotY = lerp(Math.PI, -Math.PI * 0.5, walkToTable);
+      const isSeated = walkToTable >= 0.9;
 
       ashisPoseRef.current = {
-        mode: 'sit',
-        walkPhase: 0,
-        lookYaw: Math.sin(t * 0.7) * 0.08,
+        mode: isSeated ? 'sit' : 'walk',
+        walkPhase: walkAccumulatorRef.current,
+        lookYaw: isSeated ? Math.sin(t * 0.7) * 0.08 : 0.15,
         lookPitch: 0.04,
         chestYaw: 0,
         smile: 0.92,
         surprise: 0,
       };
       kirtiPoseRef.current = {
-        mode: 'sit',
-        walkPhase: 0,
-        lookYaw: -Math.sin(t * 0.7) * 0.08,
+        mode: isSeated ? 'sit' : 'walk',
+        walkPhase: walkAccumulatorRef.current + 0.2,
+        lookYaw: isSeated ? -Math.sin(t * 0.7) * 0.08 : -0.15,
         lookPitch: 0.04,
         chestYaw: 0,
         smile: 0.96,
         surprise: 0,
       };
     } else if (p < 0.85) {
-      const local = smoothstep(0.68, 0.82, p);
-      const walkApproach = smoothstep(0.0, 0.42, local);
-      const kneelPhase = smoothstep(0.45, 0.68, local);
+      const enterRooftop = smoothstep(0.68, 0.715, p);
+      const local = smoothstep(0.715, 0.825, p);
+      const walkApproach = smoothstep(0.0, 0.44, local);
+      const kneelPhase = smoothstep(0.46, 0.7, local);
       const ringOpen = smoothstep(0.62, 0.86, local);
 
-      kx = 0.65;
-      ky = 0.22;
-      kz = -205;
-      kRotY = -Math.PI * 0.5 + 0.15;
+      if (enterRooftop < 0.99) {
+        kx = lerp(0.92, 0.65, enterRooftop);
+        ky = lerp(0.14, 0.22, enterRooftop);
+        kz = lerp(-152, -205, enterRooftop);
+        kRotY = lerp(-Math.PI * 0.5, -Math.PI * 0.5 + 0.15, enterRooftop);
 
-      ax = lerp(-3.6, -0.45, walkApproach);
-      ay = 0.22;
-      az = lerp(-201.5, -205, walkApproach);
-      aRotY = Math.PI * 0.5 - 0.1;
+        ax = lerp(-0.92, -3.6, enterRooftop);
+        ay = lerp(0.14, 0.22, enterRooftop);
+        az = lerp(-152, -201.5, enterRooftop);
+        aRotY = lerp(Math.PI * 0.5, Math.PI, enterRooftop);
 
-      if (journeyRuntime.proposalAccepted) {
-        const rise = smoothstep(0, 1.4, acceptTime);
-        const embrace = smoothstep(1.4, 3.2, acceptTime);
-        ax = lerp(-0.45, 0.08, rise);
-        kx = lerp(0.65, 0.48, rise);
-        aRotY = lerp(Math.PI * 0.5 - 0.1, Math.PI * 0.45, embrace);
-        kRotY = lerp(-Math.PI * 0.5 + 0.15, -Math.PI * 0.45, embrace);
-        ashisPoseRef.current = {
-          mode: embrace > 0.35 ? 'hug' : rise > 0.45 ? 'celebrate' : 'kneel',
-          walkPhase: 0,
-          lookYaw: 0.08,
-          lookPitch: -0.02,
-          chestYaw: 0,
-          smile: 1.0,
-          surprise: 0,
-        };
-        kirtiPoseRef.current = {
-          mode: embrace > 0.35 ? 'hug' : rise > 0.45 ? 'celebrate' : 'surprisedHappy',
-          walkPhase: 0,
-          lookYaw: -0.08,
-          lookPitch: -0.02,
-          chestYaw: 0,
-          smile: 1.0,
-          surprise: 0.15,
-        };
-        ringVisibleRef.current = rise < 0.65;
-        ringOpenRef.current = 1;
-      } else if (walkApproach < 0.98) {
         ashisPoseRef.current = {
           mode: 'walk',
-          walkPhase: walkApproach * Math.PI * 6,
-          lookYaw: 0,
+          walkPhase: walkAccumulatorRef.current,
+          lookYaw: 0.1,
           lookPitch: 0,
           chestYaw: 0,
-          smile: 0.75,
+          smile: 0.85,
           surprise: 0,
         };
         kirtiPoseRef.current = {
-          mode: 'standWait',
-          walkPhase: 0,
-          lookYaw: -0.12,
+          mode: 'walk',
+          walkPhase: walkAccumulatorRef.current + 0.2,
+          lookYaw: -0.1,
           lookPitch: 0,
           chestYaw: 0,
-          smile: 0.8,
+          smile: 0.88,
           surprise: 0,
         };
       } else {
-        ashisPoseRef.current = {
-          mode: kneelPhase > 0.2 ? 'kneel' : 'standWait',
-          walkPhase: 0,
-          lookYaw: 0,
-          lookPitch: -0.22 * kneelPhase,
-          chestYaw: 0,
-          smile: 0.95,
-          surprise: 0,
-        };
-        kirtiPoseRef.current = {
-          mode: ringOpen > 0.25 ? 'surprisedHappy' : 'standWait',
-          walkPhase: 0,
-          lookYaw: 0,
-          lookPitch: 0.14 * kneelPhase,
-          chestYaw: 0,
-          smile: 1.0,
-          surprise: ringOpen,
-        };
-        ringVisibleRef.current = kneelPhase > 0.35;
-        ringOpenRef.current = ringOpen;
+        kx = 0.65;
+        ky = 0.22;
+        kz = -205;
+        kRotY = -Math.PI * 0.5 + 0.15;
+
+        ax = lerp(-3.6, -0.45, walkApproach);
+        ay = 0.22;
+        az = lerp(-201.5, -205, walkApproach);
+        aRotY = Math.PI * 0.5 - 0.1;
+
+        if (journeyRuntime.proposalAccepted) {
+          const rise = smoothstep(0, 1.4, acceptTime);
+          const embrace = smoothstep(1.4, 3.2, acceptTime);
+          ax = lerp(-0.45, 0.08, rise);
+          kx = lerp(0.65, 0.48, rise);
+          aRotY = lerp(Math.PI * 0.5 - 0.1, Math.PI * 0.45, embrace);
+          kRotY = lerp(-Math.PI * 0.5 + 0.15, -Math.PI * 0.45, embrace);
+          ashisPoseRef.current = {
+            mode: embrace > 0.35 ? 'hug' : rise > 0.45 ? 'celebrate' : 'kneel',
+            walkPhase: 0,
+            lookYaw: 0.08,
+            lookPitch: -0.02,
+            chestYaw: 0,
+            smile: 1.0,
+            surprise: 0,
+          };
+          kirtiPoseRef.current = {
+            mode: embrace > 0.35 ? 'hug' : rise > 0.45 ? 'celebrate' : 'surprisedHappy',
+            walkPhase: 0,
+            lookYaw: -0.08,
+            lookPitch: -0.02,
+            chestYaw: 0,
+            smile: 1.0,
+            surprise: 0.15,
+          };
+          ringVisibleRef.current = rise < 0.65;
+          ringOpenRef.current = 1;
+        } else if (walkApproach < 0.98) {
+          ashisPoseRef.current = {
+            mode: 'walk',
+            walkPhase: walkApproach * Math.PI * 6,
+            lookYaw: 0,
+            lookPitch: 0,
+            chestYaw: 0,
+            smile: 0.75,
+            surprise: 0,
+          };
+          kirtiPoseRef.current = {
+            mode: 'standWait',
+            walkPhase: 0,
+            lookYaw: -0.12,
+            lookPitch: 0,
+            chestYaw: 0,
+            smile: 0.8,
+            surprise: 0,
+          };
+        } else {
+          ashisPoseRef.current = {
+            mode: kneelPhase > 0.2 ? 'kneel' : 'standWait',
+            walkPhase: 0,
+            lookYaw: 0,
+            lookPitch: -0.22 * kneelPhase,
+            chestYaw: 0,
+            smile: 0.95,
+            surprise: 0,
+          };
+          kirtiPoseRef.current = {
+            mode: ringOpen > 0.25 ? 'surprisedHappy' : 'standWait',
+            walkPhase: 0,
+            lookYaw: 0,
+            lookPitch: 0.14 * kneelPhase,
+            chestYaw: 0,
+            smile: 1.0,
+            surprise: ringOpen,
+          };
+          ringVisibleRef.current = kneelPhase > 0.35;
+          ringOpenRef.current = ringOpen;
+        }
       }
     } else {
-      ax = -0.32;
-      kx = 0.32;
-      ay = 0.35;
-      ky = 0.35;
-      az = -255.2;
-      kz = -255.2;
-      aRotY = 0.2;
-      kRotY = -0.2;
+      const walkToStage = smoothstep(0.85, 0.89, p);
+      ax = lerp(-0.25, -0.32, walkToStage);
+      kx = lerp(0.35, 0.32, walkToStage);
+      ay = lerp(0.22, 0.35, walkToStage);
+      ky = ay;
+      az = lerp(-205, -255.2, walkToStage);
+      kz = az;
+      aRotY = lerp(Math.PI, 0.2, smoothstep(0.75, 1.0, walkToStage));
+      kRotY = lerp(Math.PI, -0.2, smoothstep(0.75, 1.0, walkToStage));
+      const arrivedStage = walkToStage >= 0.94;
 
       ashisPoseRef.current = {
-        mode: 'celebrate',
-        walkPhase: 0,
+        mode: arrivedStage ? 'celebrate' : 'walk',
+        walkPhase: walkAccumulatorRef.current,
         lookYaw: 0.12,
-        lookPitch: -0.12,
+        lookPitch: arrivedStage ? -0.12 : 0,
         chestYaw: 0,
         smile: 1.0,
         surprise: 0,
       };
       kirtiPoseRef.current = {
-        mode: 'celebrate',
-        walkPhase: 0,
+        mode: arrivedStage ? 'celebrate' : 'walk',
+        walkPhase: walkAccumulatorRef.current + 0.2,
         lookYaw: -0.12,
-        lookPitch: -0.12,
+        lookPitch: arrivedStage ? -0.12 : 0,
         chestYaw: 0,
         smile: 1.0,
         surprise: 0,

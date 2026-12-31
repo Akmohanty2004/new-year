@@ -340,6 +340,36 @@ function GlowingBalloons() {
   );
 }
 
+function FluteBubbles() {
+  const ref = useRef();
+  const count = 24;
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.getElapsedTime();
+    for (let i = 0; i < count; i++) {
+      const fluteX = i % 2 === 0 ? -0.12 : 0.12;
+      const u = (t * 0.75 + i * 0.17) % 1;
+      dummy.position.set(
+        2.35 + fluteX + Math.sin(t * 4 + i) * 0.012,
+        1.25 + 0.16 + u * 0.14,
+        -254.4 + Math.cos(t * 3 + i) * 0.012
+      );
+      dummy.scale.setScalar(0.004 * (1 - u * 0.4));
+      dummy.updateMatrix();
+      ref.current.setMatrixAt(i, dummy.matrix);
+    }
+    ref.current.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={ref} args={[null, null, count]}>
+      <sphereGeometry args={[1, 5, 5]} />
+      <meshBasicMaterial color="#fff3b0" toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
 function LuxuryCakeAndFlutes({ obsidianMaps }) {
   return (
     <group>
@@ -487,6 +517,7 @@ export function Scene6NewYear({ liteMode }) {
       </group>
 
       <LuxuryCakeAndFlutes obsidianMaps={obsidianMaps} />
+      <FluteBubbles />
       <GlowingBalloons />
       <StageSparklerFountains liteMode={liteMode} />
       <CelebrationSkyLanterns count={liteMode ? 14 : 26} />

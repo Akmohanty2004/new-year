@@ -21,10 +21,30 @@ function AnimatedCandle({ position, height = 0.24, scale = 1, phase = 0 }) {
 function RedRose({ position, scale = 1 }) {
   return (
     <group position={position} scale={scale}>
-      <mesh>
-        <sphereGeometry args={[0.055, 10, 10]} />
-        <meshPhysicalMaterial color="#c9184a" emissive="#590d22" emissiveIntensity={0.35} roughness={0.4} sheen={0.6} />
+      {/* Green Calyx & Leaves */}
+      <mesh position={[0, -0.025, 0]}>
+        <coneGeometry args={[0.04, 0.04, 6]} />
+        <meshStandardMaterial color="#1f4d31" roughness={0.7} />
       </mesh>
+      {/* Spiral Overlapping Rose Petals */}
+      <mesh position={[0, 0.015, 0]}>
+        <sphereGeometry args={[0.032, 10, 10]} />
+        <meshStandardMaterial color="#9e0e32" roughness={0.42} />
+      </mesh>
+      {[0, 1, 2, 3, 4].map((idx) => {
+        const ang = (idx / 5) * Math.PI * 2;
+        return (
+          <mesh
+            key={idx}
+            position={[Math.cos(ang) * 0.024, 0.012, Math.sin(ang) * 0.024]}
+            rotation={[0.42, -ang, 0]}
+            scale={[0.9, 1.15, 0.35]}
+          >
+            <sphereGeometry args={[0.032, 8, 8]} />
+            <meshStandardMaterial color={idx % 2 === 0 ? '#c9184a' : '#e62e5c'} roughness={0.38} />
+          </mesh>
+        );
+      })}
     </group>
   );
 }
@@ -141,11 +161,24 @@ export function Scene4Dinner() {
           <group key={k} position={[x, 0.805, 0]}>
             <mesh>
               <cylinderGeometry args={[0.14, 0.12, 0.02, 18]} />
-              <meshPhysicalMaterial color="#ffffff" roughness={0.1} clearcoat={1} />
+              <meshStandardMaterial color="#ffffff" roughness={0.14} metalness={0.05} />
             </mesh>
             <mesh position={[0, 0.008, 0]}>
               <torusGeometry args={[0.135, 0.005, 6, 18]} />
               <meshStandardMaterial color="#e0bd6d" metalness={0.92} roughness={0.16} />
+            </mesh>
+            {/* Folded Linen Napkin + Silver Cutlery */}
+            <mesh position={[0, 0.018, 0]} rotation={[0, 0.25, 0]}>
+              <boxGeometry args={[0.075, 0.012, 0.11]} />
+              <meshStandardMaterial color="#8c1836" roughness={0.8} />
+            </mesh>
+            <mesh position={[0, 0.006, 0.17]}>
+              <boxGeometry args={[0.012, 0.004, 0.13]} />
+              <meshStandardMaterial color="#dfe6f0" metalness={0.94} roughness={0.14} />
+            </mesh>
+            <mesh position={[0, 0.006, -0.17]}>
+              <boxGeometry args={[0.014, 0.004, 0.13]} />
+              <meshStandardMaterial color="#dfe6f0" metalness={0.94} roughness={0.14} />
             </mesh>
             <group position={[k === 0 ? 0.1 : -0.1, 0, 0.16]}>
               <mesh position={[0, 0.05, 0]}>

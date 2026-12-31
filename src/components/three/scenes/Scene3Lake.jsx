@@ -205,6 +205,57 @@ function GlowingBridge({ woodMaps }) {
   );
 }
 
+function LakeMistWisps() {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            float d = length(vUv - vec2(0.5)) * 2.0;
+            float fade = smoothstep(1.0, 0.0, d);
+            float wave = 0.65 + 0.35 * sin(vUv.x * 6.28 + uTime * 0.4);
+            gl_FragColor = vec4(0.58, 0.72, 0.94, fade * fade * 0.09 * wave);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    []
+  );
+
+  useFrame(({ clock }) => {
+    mat.uniforms.uTime.value = clock.getElapsedTime();
+  });
+
+  const positions = [
+    [-7, 0.15, -86],
+    [8, 0.15, -94],
+    [-6, 0.15, -104],
+    [7, 0.15, -110],
+  ];
+
+  return (
+    <group>
+      {positions.map((pos, i) => (
+        <mesh key={i} position={pos} rotation={[-Math.PI / 2, 0, i * 0.6]} material={mat}>
+          <planeGeometry args={[14, 14]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export function Scene3Lake({ liteMode }) {
   const woodMaps = useMemo(() => getBarkTextures('forest', 1, 1), []);
   const shoreMaps = useMemo(() => getMarbleTextures('obsidian', 4), []);
@@ -232,6 +283,7 @@ export function Scene3Lake({ liteMode }) {
       </mesh>
 
       <FastReflectiveLakeWater />
+      <LakeMistWisps />
       <GlowingBridge woodMaps={woodMaps} />
       <WishingSkyLanterns count={liteMode ? 10 : 18} zCenter={-98} spreadZ={34} />
 

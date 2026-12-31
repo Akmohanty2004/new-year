@@ -200,7 +200,7 @@ export function RooftopBuildingShell({ position, width = 14, depth = 16 }) {
         <boxGeometry args={[width + 0.8, 9, depth + 0.8]} />
         <meshStandardMaterial map={stoneMaps.map} normalMap={stoneMaps.normalMap} roughness={0.62} metalness={0.22} />
       </mesh>
-      {/* Architectural Perimeter Parapet Wall + Tempered Glass Balustrade */}
+      {/* Architectural Perimeter Parapet Wall, Stone Columns, Sconces & Tempered Glass Balustrade */}
       {[-width * 0.5 + 0.2, width * 0.5 - 0.2].map((x, i) => (
         <group key={i} position={[x, 0.45, 0]}>
           <mesh position={[0, -0.2, 0]}>
@@ -209,12 +209,25 @@ export function RooftopBuildingShell({ position, width = 14, depth = 16 }) {
           </mesh>
           <mesh position={[0, 0.35, 0]}>
             <boxGeometry args={[0.05, 0.75, depth - 0.6]} />
-            <meshPhysicalMaterial color="#a8c4ff" transparent opacity={0.2} roughness={0.04} clearcoat={1} />
+            <meshStandardMaterial color="#a8c4ff" transparent opacity={0.22} roughness={0.08} metalness={0.35} />
           </mesh>
           <mesh position={[0, 0.74, 0]}>
             <boxGeometry args={[0.09, 0.05, depth - 0.4]} />
             <meshStandardMaterial color="#d8b872" metalness={0.88} roughness={0.2} />
           </mesh>
+          {/* Corner & Mid Architectural Pillars + Warm Wall Sconces */}
+          {[-depth * 0.44, 0, depth * 0.44].map((pz, k) => (
+            <group key={k} position={[0, 0.4, pz]}>
+              <mesh>
+                <boxGeometry args={[0.36, 1.55, 0.36]} />
+                <meshStandardMaterial map={stoneMaps.map} roughness={0.52} />
+              </mesh>
+              <mesh position={[0, 0.85, 0]}>
+                <sphereGeometry args={[0.11, 10, 10]} />
+                <meshStandardMaterial color="#ffe4b5" emissive="#ffbb66" emissiveIntensity={1.6} toneMapped={false} />
+              </mesh>
+            </group>
+          ))}
         </group>
       ))}
     </group>
