@@ -418,6 +418,82 @@ export function getMoonTexture() {
   return tex;
 }
 
+export function getFaceSkinTexture(isAshis = true) {
+  const key = `face-skin-${isAshis ? 'ashis' : 'kirti'}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const w = 256;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // Base warm natural South Asian skin tone gradient
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+  if (isAshis) {
+    baseGrad.addColorStop(0, '#c68d68');
+    baseGrad.addColorStop(0.55, '#cb936e');
+    baseGrad.addColorStop(1, '#b87f5d');
+  } else {
+    baseGrad.addColorStop(0, '#d5a17d');
+    baseGrad.addColorStop(0.55, '#d9a784');
+    baseGrad.addColorStop(1, '#c8926f');
+  }
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle pore warmth & subsurface blush on cheeks and nose bridge
+  const drawSoftGlow = (cx, cy, r, color) => {
+    const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  // Front face center aligns around u=0.5 (x=128) on sphere/lathe UV
+  drawSoftGlow(106, 146, 26, isAshis ? 'rgba(182, 96, 82, 0.16)' : 'rgba(220, 108, 114, 0.24)');
+  drawSoftGlow(150, 146, 26, isAshis ? 'rgba(182, 96, 82, 0.16)' : 'rgba(220, 108, 114, 0.24)');
+  // Subtle forehead & nose bridge highlight
+  drawSoftGlow(128, 92, 34, 'rgba(255, 224, 198, 0.16)');
+  drawSoftGlow(128, 132, 16, 'rgba(255, 228, 204, 0.18)');
+  // Eye socket soft ambient depth
+  drawSoftGlow(111, 116, 16, 'rgba(92, 54, 42, 0.16)');
+  drawSoftGlow(145, 116, 16, 'rgba(92, 54, 42, 0.16)');
+
+  // Natural beard stubble & mustache shading for Ashis
+  if (isAshis) {
+    const beardGrad = ctx.createRadialGradient(128, 186, 10, 128, 178, 52);
+    beardGrad.addColorStop(0, 'rgba(28, 22, 24, 0.72)');
+    beardGrad.addColorStop(0.65, 'rgba(32, 24, 24, 0.45)');
+    beardGrad.addColorStop(1, 'rgba(32, 24, 24, 0)');
+    ctx.fillStyle = beardGrad;
+    ctx.beginPath();
+    ctx.ellipse(128, 184, 46, 38, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fine beard stubble micro-dots
+    ctx.fillStyle = 'rgba(22, 18, 20, 0.42)';
+    for (let i = 0; i < 420; i++) {
+      const rx = 86 + seededNoise(i, 1, 7) * 84;
+      const ry = 152 + seededNoise(i, 2, 11) * 58;
+      const dx = (rx - 128) / 44;
+      const dy = (ry - 182) / 36;
+      if (dx * dx + dy * dy < 1.0 && !(Math.abs(rx - 128) < 16 && ry > 158 && ry < 172)) {
+        ctx.fillRect(rx, ry, 1.3, 1.3);
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
 export function getSkinPoreTextures() {
   const key = 'skin-micro-pores';
   if (textureCache.has(key)) return textureCache.get(key);

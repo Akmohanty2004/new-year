@@ -32,6 +32,44 @@ function FloatingCandle({ position, phase }) {
   );
 }
 
+function WishingSkyLanterns({ count = 24, zCenter = -98, spreadZ = 34 }) {
+  const ref = useRef();
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const seeds = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        x: ((i % 2 === 0 ? -1 : 1) * (3 + (i % 6) * 2.4)) + Math.sin(i * 3) * 1.5,
+        z: zCenter + ((i / count) - 0.5) * spreadZ,
+        speed: 0.45 + (i % 5) * 0.12,
+        phase: i * 1.37,
+        scale: 0.22 + (i % 3) * 0.06,
+      })),
+    [count, zCenter, spreadZ]
+  );
+
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.getElapsedTime();
+    for (let i = 0; i < count; i++) {
+      const s = seeds[i];
+      const y = 1.4 + ((t * s.speed + s.phase) % 16);
+      dummy.position.set(s.x + Math.sin(t * 0.5 + s.phase) * 0.8, y, s.z);
+      dummy.rotation.set(0, t * 0.3 + s.phase, Math.sin(t * 0.7 + s.phase) * 0.06);
+      dummy.scale.set(s.scale, s.scale * 1.35, s.scale);
+      dummy.updateMatrix();
+      ref.current.setMatrixAt(i, dummy.matrix);
+    }
+    ref.current.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={ref} args={[null, null, count]}>
+      <cylinderGeometry args={[0.9, 0.65, 1.3, 10]} />
+      <meshStandardMaterial color="#ffe4a8" emissive="#ff9c42" emissiveIntensity={1.6} toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
 function GlowingBridge({ woodMaps }) {
   const steps = useMemo(() => {
     const arr = [];
@@ -48,7 +86,6 @@ function GlowingBridge({ woodMaps }) {
     return arr;
   }, []);
 
-  // Continuous glowing arched handrails along both edges
   const railGeometries = useMemo(() => {
     const leftPts = [];
     const rightPts = [];
@@ -111,16 +148,6 @@ export function Scene3Lake({ liteMode }) {
   const woodMaps = useMemo(() => getBarkTextures('forest', 1, 1), []);
   const shoreMaps = useMemo(() => getMarbleTextures('obsidian', 4), []);
 
-  useFrame((_, delta) => {
-    waterNormalTex.offset.x += delta * 0.015;
-    waterNormalTex.offset.y += delta * 0.01;
-    if (groupRef.current) {
-      const p = journeyRuntime.progress;
-      // Only execute costly planar MeshReflectorMaterial pass when near Scene 3!
-      groupRef.current.visible = p >= 0.22 && p <= 0.62;
-    }
-  });
-
   const waterNormalTex = useMemo(() => {
     const size = 128;
     const canvas = document.createElement('canvas');
@@ -148,6 +175,15 @@ export function Scene3Lake({ liteMode }) {
     return tex;
   }, []);
 
+  useFrame((_, delta) => {
+    waterNormalTex.offset.x += delta * 0.015;
+    waterNormalTex.offset.y += delta * 0.01;
+    if (groupRef.current) {
+      const p = journeyRuntime.progress;
+      groupRef.current.visible = p >= 0.22 && p <= 0.62;
+    }
+  });
+
   const floatingCandles = useMemo(() => {
     const arr = [];
     for (let i = 0; i < 24; i++) {
@@ -172,24 +208,36 @@ export function Scene3Lake({ liteMode }) {
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, -97]} receiveShadow>
         <planeGeometry args={[124, 44]} />
-        <MeshReflectorMaterial
-          blur={liteMode ? [0, 0] : [40, 15]}
-          resolution={256}
-          mixBlur={0.65}
-          mixStrength={1.6}
-          roughness={0.14}
-          depthScale={1.0}
-          minDepthThreshold={0.4}
-          maxDepthThreshold={1.4}
-          color="#0a1628"
-          metalness={0.86}
-          normalMap={waterNormalTex}
-          normalScale={[0.24, 0.24]}
-          mirror={0.78}
-        />
+        {liteMode ? (
+          <meshStandardMaterial
+            color="#0b1a30"
+            metalness={0.85}
+            roughness={0.18}
+            normalMap={waterNormalTex}
+            normalScale={[0.3, 0.3]}
+            envMapIntensity={1.6}
+          />
+        ) : (
+          <MeshReflectorMaterial
+            blur={[40, 15]}
+            resolution={256}
+            mixBlur={0.65}
+            mixStrength={1.6}
+            roughness={0.14}
+            depthScale={1.0}
+            minDepthThreshold={0.4}
+            maxDepthThreshold={1.4}
+            color="#0a1628"
+            metalness={0.86}
+            normalMap={waterNormalTex}
+            normalScale={[0.24, 0.24]}
+            mirror={0.78}
+          />
+        )}
       </mesh>
 
       <GlowingBridge woodMaps={woodMaps} />
+      <WishingSkyLanterns count={liteMode ? 12 : 22} zCenter={-98} spreadZ={34} />
 
       {floatingCandles.map((c, i) => (
         <FloatingCandle key={i} position={c.pos} phase={c.phase} />

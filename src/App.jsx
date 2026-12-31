@@ -233,7 +233,7 @@ export default function App() {
     <div className="relative bg-[#040611] text-white">
       <LoadingScreen />
 
-      <div className="fixed inset-0 z-0 h-screen w-screen">
+      <div className="fixed inset-0 z-0 h-[100dvh] w-screen">
         <CanvasErrorBoundary fallback={fallbackUi}>
           <MemoizedCanvas liteMode={liteMode} extraBloom={extraBloom} onSceneChange={handleSceneChange} />
         </CanvasErrorBoundary>

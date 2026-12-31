@@ -83,7 +83,7 @@ function DynamicEnvironmentLighting() {
 }
 
 function CinematicCameraRig({ onSceneChange }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const desiredPos = useMemo(() => new THREE.Vector3(0, 2.35, 14.5), []);
   const desiredLook = useMemo(() => new THREE.Vector3(0, 1.45, -10), []);
   const smoothedLook = useMemo(() => new THREE.Vector3(0, 1.45, -10), []);
@@ -93,6 +93,16 @@ function CinematicCameraRig({ onSceneChange }) {
     const t = clock.getElapsedTime();
     journeyRuntime.clockTime = t;
     const prevP = journeyRuntime.progress;
+
+    // Responsive FOV & pullback so portrait phones & wide desktops frame Ashis, Kirti & 2027 text cleanly
+    const aspect = size.width / Math.max(1, size.height);
+    const portraitMix = aspect < 1.05 ? Math.min(1, (1.05 - aspect) / 0.65) : 0;
+    const targetFov = lerp(40, 62, portraitMix);
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
+    const mobilePullback = lerp(0, 2.2, portraitMix);
 
     // Silky 60fps Automatic Movie Play progression without DOM scroll thrashing
     if (journeyRuntime.entered && journeyRuntime.autoCruise) {
@@ -127,25 +137,25 @@ function CinematicCameraRig({ onSceneChange }) {
 
     if (p < 0.14) {
       const u = smoothstep(0.0, 0.14, p);
-      desiredPos.set(px * 0.6, lerp(2.35, 2.05, u) + py * 0.35, lerp(14.5, -17.5, u));
+      desiredPos.set(px * 0.6, lerp(2.35, 2.05, u) + py * 0.35, lerp(14.5, -17.5, u) + mobilePullback);
       desiredLook.set(px * 0.3, lerp(1.45, 1.3, u), lerp(-10, -28, u));
     } else if (p < 0.33) {
       const u = smoothstep(0.14, 0.33, p);
       const coupleZ = lerp(-24, -68, u);
       const orbitSide = lerp(2.8, -2.4, Math.sin(u * Math.PI * 0.75));
-      desiredPos.set(orbitSide + px * 0.45, 1.78 + Math.sin(u * Math.PI) * 0.35 + py * 0.25, coupleZ + 3.9);
+      desiredPos.set(orbitSide + px * 0.45, 1.78 + Math.sin(u * Math.PI) * 0.35 + py * 0.25, coupleZ + 3.9 + mobilePullback * 0.7);
       desiredLook.set(0, 1.25, coupleZ - 0.8);
     } else if (p < 0.51) {
       const u = smoothstep(0.33, 0.51, p);
       const coupleZ = lerp(-74, -120, u);
       const bridgeU = Math.max(0, Math.min(1, (coupleZ - -81) / (-113 - -81)));
       const archY = Math.sin(bridgeU * Math.PI) * 2.15 * (coupleZ <= -81 && coupleZ >= -113 ? 1 : 0);
-      desiredPos.set(lerp(-2.9, 3.1, u) + px * 0.4, 2.05 + archY * 0.75 + py * 0.25, coupleZ + 4.7);
+      desiredPos.set(lerp(-2.9, 3.1, u) + px * 0.4, 2.05 + archY * 0.75 + py * 0.25, coupleZ + 4.7 + mobilePullback * 0.8);
       desiredLook.set(0, 1.2 + archY * 0.9, coupleZ - 1.5);
     } else if (p < 0.68) {
       const u = smoothstep(0.51, 0.68, p);
       const angle = lerp(-0.5, 0.5, u);
-      const radius = 4.1;
+      const radius = 4.1 + mobilePullback * 0.75;
       desiredPos.set(Math.sin(angle) * radius + px * 0.35, 1.85 + py * 0.22, -152 + Math.cos(angle) * radius);
       desiredLook.set(0, 1.18, -153.2);
     } else if (p < 0.85) {
@@ -154,7 +164,7 @@ function CinematicCameraRig({ onSceneChange }) {
         const w = u / 0.45;
         const ax = lerp(-3.6, -0.45, w);
         const az = lerp(-201.5, -205, w);
-        desiredPos.set(ax - 2.3, 1.68 + py * 0.2, az + 3.0);
+        desiredPos.set(ax - 2.3, 1.68 + py * 0.2, az + 3.0 + mobilePullback * 0.7);
         desiredLook.set(lerp(ax, 0.2, w), 1.18, -205);
       } else {
         const orbitPhase = smoothstep(0.45, 1.0, u);
@@ -162,7 +172,7 @@ function CinematicCameraRig({ onSceneChange }) {
           ? (t - journeyRuntime.proposalCelebrationTime) * 0.28
           : 0;
         const theta = lerp(-0.45, 1.25, orbitPhase) + autoSpin;
-        const r = lerp(3.6, 3.2, orbitPhase);
+        const r = lerp(3.6, 3.2, orbitPhase) + mobilePullback * 0.75;
         desiredPos.set(Math.sin(theta) * r + px * 0.25, 1.62 + py * 0.18, -205 + Math.cos(theta) * r);
         desiredLook.set(0.1, 1.08, -205.2);
       }
@@ -170,7 +180,7 @@ function CinematicCameraRig({ onSceneChange }) {
       const u = smoothstep(0.85, 1.0, p);
       const settleOrbit = u > 0.35 ? t * 0.16 : 0;
       const theta = lerp(-0.25, 0.22, u) + Math.sin(settleOrbit) * 0.42;
-      const dist = lerp(8.4, 9.4, u);
+      const dist = lerp(8.4, 9.4, u) + mobilePullback;
       desiredPos.set(Math.sin(theta) * dist + px * 0.4, lerp(2.25, 2.7, u) + py * 0.22, -255.2 + Math.cos(theta) * dist);
       desiredLook.set(0, lerp(2.1, 2.75, u), -261);
     }

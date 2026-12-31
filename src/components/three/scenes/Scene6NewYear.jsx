@@ -16,9 +16,13 @@ const FIREWORK_PALETTES = [
   ['#ff9e64', '#ffe8c4'],
 ];
 
+/**
+ * Multi-type 3D Fireworks (Heart-Shaped bursts + Spherical Chrysanthemum bursts)
+ * framed behind the New Year 2027 sky with stereo-panned Web Audio SFX.
+ */
 function FireworksDisplay({ liteMode }) {
-  const rocketCount = liteMode ? 5 : 8;
-  const particlesPerRocket = liteMode ? 75 : 120;
+  const rocketCount = liteMode ? 6 : 10;
+  const particlesPerRocket = liteMode ? 75 : 115;
   const totalParticles = rocketCount * particlesPerRocket;
 
   const meshRef = useRef();
@@ -28,24 +32,31 @@ function FireworksDisplay({ liteMode }) {
   const rockets = useMemo(
     () =>
       Array.from({ length: rocketCount }, (_, r) => {
+        const isHeart = r % 3 === 1;
         const dirs = Array.from({ length: particlesPerRocket }, (__, p) => {
+          if (isHeart) {
+            const t = (p / particlesPerRocket) * Math.PI * 2;
+            const hx = 16 * Math.pow(Math.sin(t), 3);
+            const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+            return new THREE.Vector3(hx * 0.24, hy * 0.24, ((p % 5) - 2) * 0.18);
+          }
           const phi = Math.acos(1 - (2 * (p + 0.5)) / particlesPerRocket);
           const theta = Math.PI * (1 + Math.sqrt(5)) * p;
-          const spd = 2.8 + (p % 5) * 0.85;
+          const spd = 2.9 + (p % 5) * 0.9;
           return new THREE.Vector3(
             Math.sin(phi) * Math.cos(theta) * spd,
             Math.cos(phi) * spd,
             Math.sin(phi) * Math.sin(theta) * spd
           );
         });
-        const xSpread = [-7.8, -4.6, -1.6, 1.8, 4.8, 7.8, -6.2, 6.2];
+        const xSpread = [-8.4, -4.8, -1.8, 1.8, 4.8, 8.4, -6.5, 6.5, -3.2, 3.2];
         return {
-          cycleTime: 2.7 + (r % 3) * 0.4,
-          offset: r * 0.48,
+          cycleTime: 2.6 + (r % 3) * 0.42,
+          offset: r * 0.44,
           originX: xSpread[r % xSpread.length],
           originZ: -266 - (r % 3) * 5,
-          burstY: 5.8 + (r % 4) * 1.0,
-          palette: FIREWORK_PALETTES[r % FIREWORK_PALETTES.length],
+          burstY: 6.0 + (r % 4) * 1.15,
+          palette: isHeart ? ['#ff4d88', '#ffb3cc'] : FIREWORK_PALETTES[r % FIREWORK_PALETTES.length],
           dirs,
           lastPhase: -1,
           bursted: false,
@@ -103,7 +114,7 @@ function FireworksDisplay({ liteMode }) {
         }
         const bt = (u - 0.22) / 0.78;
         const drag = 1 - Math.pow(bt, 1.3) * 0.45;
-        const gravity = -2.3 * bt * bt;
+        const gravity = -2.2 * bt * bt;
         const fade = Math.max(0, 1 - Math.pow(bt, 1.4));
 
         for (let k = 0; k < particlesPerRocket; k++) {
@@ -113,10 +124,10 @@ function FireworksDisplay({ liteMode }) {
             rk.burstY + d.y * bt * drag + gravity,
             rk.originZ + d.z * bt * drag
           );
-          dummy.scale.setScalar(0.15 * fade + 0.001);
+          dummy.scale.setScalar(0.16 * fade + 0.001);
           dummy.updateMatrix();
           meshRef.current.setMatrixAt(idx, dummy.matrix);
-          colorObj.set(k % 2 === 0 ? rk.palette[0] : rk.palette[1]).multiplyScalar(1.9 + fade * 1.5);
+          colorObj.set(k % 2 === 0 ? rk.palette[0] : rk.palette[1]).multiplyScalar(1.9 + fade * 1.6);
           meshRef.current.setColorAt(idx, colorObj);
           idx++;
         }
@@ -131,6 +142,105 @@ function FireworksDisplay({ liteMode }) {
     <instancedMesh ref={meshRef} args={[null, null, totalParticles]}>
       <sphereGeometry args={[1, 6, 6]} />
       <meshBasicMaterial toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
+/**
+ * Twin Stage Sparkler Fountains + Cake Topper Sparkler showering golden embers.
+ */
+function StageSparklerFountains({ liteMode }) {
+  const count = liteMode ? 90 : 160;
+  const ref = useRef();
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const seeds = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => {
+        const source = i % 3; // 0 = left fountain, 1 = right fountain, 2 = cake sparkler
+        return {
+          originX: source === 0 ? -3.6 : source === 1 ? 3.6 : -2.35,
+          originY: source === 2 ? 2.15 : 0.42,
+          originZ: source === 2 ? -254.4 : -254.2,
+          vx: (Math.sin(i * 12.7) * 0.5) * (source === 2 ? 0.65 : 1.1),
+          vy: (source === 2 ? 1.8 : 3.2) + (i % 5) * 0.38,
+          vz: (Math.cos(i * 7.3) * 0.5) * (source === 2 ? 0.65 : 1.1),
+          phase: (i / count) * 1.2,
+        };
+      }),
+    [count]
+  );
+
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const active = journeyRuntime.progress >= 0.8;
+    ref.current.visible = active;
+    if (!active) return;
+
+    const t = clock.getElapsedTime();
+    for (let i = 0; i < count; i++) {
+      const s = seeds[i];
+      const u = (t * 1.25 + s.phase) % 1;
+      dummy.position.set(
+        s.originX + s.vx * u,
+        s.originY + s.vy * u - 2.6 * u * u,
+        s.originZ + s.vz * u
+      );
+      dummy.scale.setScalar(0.048 * (1 - u * 0.75));
+      dummy.updateMatrix();
+      ref.current.setMatrixAt(i, dummy.matrix);
+    }
+    ref.current.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={ref} args={[null, null, count]}>
+      <sphereGeometry args={[1, 5, 5]} />
+      <meshBasicMaterial color="#ffe28a" toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
+/**
+ * Festive New Year 2027 Floating Golden Wishing Sky Lanterns
+ */
+function CelebrationSkyLanterns({ count = 26 }) {
+  const ref = useRef();
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const seeds = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        x: ((i % 2 === 0 ? -1 : 1) * (4 + (i % 7) * 2.1)) + Math.sin(i * 2.1) * 1.8,
+        z: -260 - (i % 6) * 5.5,
+        speed: 0.55 + (i % 5) * 0.14,
+        phase: i * 1.4,
+        scale: 0.25 + (i % 3) * 0.06,
+      })),
+    [count]
+  );
+
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const active = journeyRuntime.progress >= 0.78;
+    ref.current.visible = active;
+    if (!active) return;
+
+    const t = clock.getElapsedTime();
+    for (let i = 0; i < count; i++) {
+      const s = seeds[i];
+      const y = 1.6 + ((t * s.speed + s.phase) % 18);
+      dummy.position.set(s.x + Math.sin(t * 0.6 + s.phase) * 0.85, y, s.z);
+      dummy.rotation.set(0, t * 0.35 + s.phase, Math.sin(t * 0.8 + s.phase) * 0.06);
+      dummy.scale.set(s.scale, s.scale * 1.35, s.scale);
+      dummy.updateMatrix();
+      ref.current.setMatrixAt(i, dummy.matrix);
+    }
+    ref.current.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={ref} args={[null, null, count]}>
+      <cylinderGeometry args={[0.9, 0.65, 1.3, 10]} />
+      <meshStandardMaterial color="#ffe4a8" emissive="#ff9c42" emissiveIntensity={1.65} toneMapped={false} />
     </instancedMesh>
   );
 }
@@ -233,6 +343,7 @@ function GlowingBalloons() {
 function LuxuryCakeAndFlutes({ obsidianMaps }) {
   return (
     <group>
+      {/* 3-Tier New Year 2027 Cake */}
       <group position={[-2.35, 0.35, -254.4]}>
         <mesh castShadow position={[0, 0.45, 0]}>
           <cylinderGeometry args={[0.36, 0.42, 0.9, 20]} />
@@ -261,6 +372,7 @@ function LuxuryCakeAndFlutes({ obsidianMaps }) {
         </Text>
       </group>
 
+      {/* Non-Alcoholic Sparkling Flutes */}
       <group position={[2.35, 0.35, -254.4]}>
         <mesh castShadow position={[0, 0.45, 0]}>
           <cylinderGeometry args={[0.32, 0.38, 0.9, 20]} />
@@ -283,6 +395,23 @@ function LuxuryCakeAndFlutes({ obsidianMaps }) {
           </group>
         ))}
       </group>
+
+      {/* Festive New Year Gift Boxes */}
+      {[
+        [-3.2, 0.52, -253.8, 0.35, '#9e1c3f'],
+        [3.15, 0.5, -253.7, 0.32, '#d8b467'],
+      ].map(([x, y, z, s, col], i) => (
+        <group key={i} position={[x, y, z]} rotation={[0, i * 0.5, 0]}>
+          <mesh castShadow>
+            <boxGeometry args={[s, s, s]} />
+            <meshStandardMaterial color={col} roughness={0.45} metalness={0.25} />
+          </mesh>
+          <mesh>
+            <boxGeometry args={[s * 1.03, s * 0.22, s * 1.03]} />
+            <meshStandardMaterial color="#ffe49e" metalness={0.9} roughness={0.2} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -317,18 +446,19 @@ export function Scene6NewYear({ liteMode }) {
       <group position={[0, 0, -256]}>
         <mesh receiveShadow position={[0, 0.18, 0]}>
           <cylinderGeometry args={[6.4, 6.8, 0.36, 40]} />
-          <meshStandardMaterial
-            map={obsidianMaps.map}
-            normalMap={obsidianMaps.normalMap}
-            roughness={0.82}
-            metalness={0.05}
-          />
+          <meshStandardMaterial map={obsidianMaps.map} normalMap={obsidianMaps.normalMap} roughness={0.82} metalness={0.05} />
         </mesh>
         <mesh position={[0, 0.35, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[6.35, 0.05, 10, 56]} />
           <meshStandardMaterial color="#ffe29a" emissive="#ffb84d" emissiveIntensity={1.5} toneMapped={false} />
         </mesh>
       </group>
+
+      {/* Illuminated Golden New Year Celebration Arch */}
+      <mesh position={[0, 0.35, -261.2]}>
+        <torusGeometry args={[5.8, 0.09, 10, 48, Math.PI]} />
+        <meshStandardMaterial color="#ffe099" emissive="#ffaa4c" emissiveIntensity={1.4} toneMapped={false} />
+      </mesh>
 
       <group position={[0, 4.9, -262.5]}>
         <Text
@@ -363,6 +493,8 @@ export function Scene6NewYear({ liteMode }) {
 
       <LuxuryCakeAndFlutes obsidianMaps={obsidianMaps} />
       <GlowingBalloons />
+      <StageSparklerFountains liteMode={liteMode} />
+      <CelebrationSkyLanterns count={liteMode ? 14 : 26} />
       <GoldenConfetti count={liteMode ? 100 : 200} />
       <FireworksDisplay liteMode={liteMode} />
 
