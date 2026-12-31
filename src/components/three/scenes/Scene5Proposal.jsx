@@ -192,16 +192,8 @@ function ProposalHeartExplosion() {
 }
 
 export function Scene5Proposal({ liteMode }) {
-  const groupRef = useRef();
   const marbleMaps = useMemo(() => getMarbleTextures('obsidian', 3), []);
   const velvetMaps = useMemo(() => getFabricTextures('#6e1129', null, 2, 6), []);
-
-  useFrame(() => {
-    if (groupRef.current) {
-      const p = journeyRuntime.progress;
-      groupRef.current.visible = p >= 0.56 && p <= 0.95;
-    }
-  });
 
   const candleRing = useMemo(() => {
     const arr = [];
@@ -220,7 +212,7 @@ export function Scene5Proposal({ liteMode }) {
   }, []);
 
   return (
-    <group ref={groupRef}>
+    <group>
       <RooftopBuildingShell position={[0, 0.1, -204.5]} width={15.2} depth={16.2} />
 
       <mesh position={[0, 0.08, -184]} receiveShadow>

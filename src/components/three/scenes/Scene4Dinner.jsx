@@ -94,17 +94,9 @@ function HeartLightInstallation({ position }) {
 }
 
 export function Scene4Dinner() {
-  const groupRef = useRef();
   const marbleMaps = useMemo(() => getMarbleTextures('obsidian', 3), []);
   const silkMaps = useMemo(() => getFabricTextures('#f6ede3', null, 4, 4), []);
   const velvetMaps = useMemo(() => getFabricTextures('#461427', null, 3, 3), []);
-
-  useFrame(() => {
-    if (groupRef.current) {
-      const p = journeyRuntime.progress;
-      groupRef.current.visible = p >= 0.4 && p <= 0.78;
-    }
-  });
 
   const perimeterCandles = useMemo(
     () => [
@@ -119,7 +111,7 @@ export function Scene4Dinner() {
   );
 
   return (
-    <group ref={groupRef}>
+    <group>
       <RooftopBuildingShell position={[0, 0, -152]} width={12.6} depth={15.2} />
 
       <mesh position={[0, 0.07, -152]} receiveShadow>

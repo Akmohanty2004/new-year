@@ -36,7 +36,7 @@ export function UndulatingTerrain({ zCenter = -4, width = 76, length = 54 }) {
   }, [zCenter, width, length]);
 
   return (
-    <mesh geometry={geometry} position={[0, 0, zCenter]} receiveShadow>
+    <mesh geometry={geometry} position={[0, 0, zCenter]}>
       <meshStandardMaterial
         map={terrainMaps.map}
         normalMap={terrainMaps.normalMap}
@@ -50,7 +50,7 @@ export function UndulatingTerrain({ zCenter = -4, width = 76, length = 54 }) {
 /**
  * GPU-wind-animated individual grass blades over undulating terrain in 1 draw call.
  */
-export function WindGrassField({ zMin = -72, zMax = 16, count = 1350 }) {
+export function WindGrassField({ zMin = -72, zMax = 16, count = 650 }) {
   const meshRef = useRef();
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const colorObj = useMemo(() => new THREE.Color(), []);
@@ -193,7 +193,7 @@ export function NaturalBranchingTrees({ specs, tint = 'forest', isSakura = false
           addLimb(tStart, tEnd, 0.05 * sc, 0.02 * sc, 5);
 
           // Leaf cluster cards around each twig tip
-          const cardCount = isSakura ? 7 : 6;
+          const cardCount = isSakura ? 5 : 4;
           for (let lf = 0; lf < cardCount; lf++) {
             const p = tStart.clone().lerp(tEnd, 0.45 + rnd() * 0.65);
             p.x += (rnd() - 0.5) * 0.95 * sc;
@@ -202,7 +202,7 @@ export function NaturalBranchingTrees({ specs, tint = 'forest', isSakura = false
             leaves.push({
               pos: p,
               rot: new THREE.Euler(rnd() * Math.PI, rnd() * Math.PI * 2, rnd() * Math.PI),
-              scale: (0.58 + rnd() * 0.45) * sc,
+              scale: (0.7 + rnd() * 0.45) * sc,
               tint: 0.78 + rnd() * 0.35,
             });
           }
@@ -277,7 +277,7 @@ export function NaturalBranchingTrees({ specs, tint = 'forest', isSakura = false
 
   return (
     <group>
-      <mesh geometry={mergedWoodGeo} castShadow receiveShadow>
+      <mesh geometry={mergedWoodGeo}>
         <meshStandardMaterial map={barkMaps.map} normalMap={barkMaps.normalMap} normalScale={[1.15, 1.15]} roughness={0.94} />
       </mesh>
       <instancedMesh ref={leavesRef} args={[leafCardGeo, leafWindMat, leafPlacements.length]} />

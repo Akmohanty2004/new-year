@@ -126,14 +126,7 @@ function InstancedSteppingStones({ stoneMaps }) {
 }
 
 export function Scene1Welcome({ liteMode }) {
-  const groupRef = useRef();
   const stoneMaps = useMemo(() => getMarbleTextures('obsidian', 4), []);
-
-  useFrame(() => {
-    if (groupRef.current) {
-      groupRef.current.visible = journeyRuntime.progress < 0.25;
-    }
-  });
 
   const treeSpecs = useMemo(
     () => [
@@ -165,9 +158,9 @@ export function Scene1Welcome({ liteMode }) {
   );
 
   return (
-    <group ref={groupRef}>
+    <group>
       <UndulatingTerrain zCenter={-4} width={76} length={52} />
-      <WindGrassField zMin={-22} zMax={16} count={liteMode ? 650 : 1350} />
+      <WindGrassField zMin={-22} zMax={16} count={liteMode ? 450 : 750} />
       <ForestFloorDetails zMin={-22} zMax={15} />
       <NaturalBranchingTrees specs={treeSpecs} tint="forest" isSakura={false} />
 

@@ -421,18 +421,25 @@ function ArticulatedHumanCharacter({ isAshis, poseStateRef, ringOpenRef, ringVis
 
   const skinMaterial = useMemo(
     () =>
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: palette.skin,
         normalMap: skinMaps.normalMap,
         normalScale: new THREE.Vector2(0.25, 0.25),
         roughnessMap: skinMaps.roughnessMap,
-        roughness: 0.54,
-        clearcoat: 0.14,
-        clearcoatRoughness: 0.48,
-        sheen: 0.28,
-        sheenColor: new THREE.Color('#ffb59e'),
+        roughness: 0.52,
+        metalness: 0.04,
       }),
     [palette.skin, skinMaps]
+  );
+
+  const hairMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: palette.hair,
+        roughness: 0.36,
+        metalness: 0.14,
+      }),
+    [palette.hair]
   );
 
   useFrame(({ clock }) => {
@@ -598,6 +605,11 @@ function ArticulatedHumanCharacter({ isAshis, poseStateRef, ringOpenRef, ringVis
 
   return (
     <group ref={rootRef} scale={scaleFactor}>
+      {/* Fast Grounded Contact Shadow Disc (replaces heavy 3D shadow-map pass) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+        <circleGeometry args={[0.36, 18]} />
+        <meshBasicMaterial color="#020308" transparent opacity={0.42} depthWrite={false} />
+      </mesh>
       <group ref={hipsRef} position={[0, isAshis ? 0.94 : 0.89, 0]}>
         <mesh castShadow receiveShadow>
           <capsuleGeometry args={[isAshis ? 0.125 : 0.118, 0.09, 10, 20]} />
@@ -605,34 +617,31 @@ function ArticulatedHumanCharacter({ isAshis, poseStateRef, ringOpenRef, ringVis
         </mesh>
 
         {!isAshis && geos.skirtGeo && (
-          <mesh ref={skirtRef} geometry={geos.skirtGeo} castShadow receiveShadow position={[0, -0.02, 0]}>
-            <meshPhysicalMaterial
+          <mesh ref={skirtRef} geometry={geos.skirtGeo} position={[0, -0.02, 0]}>
+            <meshStandardMaterial
               map={dressMaps.map}
               normalMap={dressMaps.normalMap}
               normalScale={[0.45, 0.45]}
               roughness={0.65}
-              sheen={0.55}
-              sheenColor="#f4c4d4"
               side={THREE.DoubleSide}
             />
           </mesh>
         )}
 
         <group ref={spineRef} position={[0, 0.08, 0]}>
-          <mesh geometry={geos.torsoGeo} castShadow receiveShadow>
-            <meshPhysicalMaterial
+          <mesh geometry={geos.torsoGeo}>
+            <meshStandardMaterial
               map={isAshis ? jacketMaps.map : dressMaps.map}
               normalMap={isAshis ? jacketMaps.normalMap : dressMaps.normalMap}
               normalScale={[0.4, 0.4]}
               roughness={0.62}
-              sheen={0.55}
             />
           </mesh>
 
           <group ref={chestRef} position={[0, 0.32, 0]}>
-            <mesh castShadow receiveShadow position={[0, 0.04, 0]}>
+            <mesh position={[0, 0.04, 0]}>
               <capsuleGeometry args={[isAshis ? 0.155 : 0.126, isAshis ? 0.14 : 0.11, 10, 22]} />
-              <meshPhysicalMaterial map={jacketMaps.map} normalMap={jacketMaps.normalMap} roughness={0.56} sheen={0.6} />
+              <meshStandardMaterial map={jacketMaps.map} normalMap={jacketMaps.normalMap} roughness={0.56} />
             </mesh>
             {isAshis ? (
               <mesh position={[0, 0.05, 0.125]}>
@@ -654,17 +663,14 @@ function ArticulatedHumanCharacter({ isAshis, poseStateRef, ringOpenRef, ringVis
 
             {/* Anatomically Contoured Head with Painted Skin/Blush/Stubble Shading */}
             <group ref={headRef} position={[0, 0.295, 0.01]}>
-              <mesh geometry={geos.headGeo} castShadow receiveShadow rotation={[0, -Math.PI * 0.5, 0]}>
-                <meshPhysicalMaterial
+              <mesh geometry={geos.headGeo} rotation={[0, -Math.PI * 0.5, 0]}>
+                <meshStandardMaterial
                   map={faceSkinTex}
                   normalMap={skinMaps.normalMap}
                   normalScale={[0.25, 0.25]}
                   roughnessMap={skinMaps.roughnessMap}
-                  roughness={0.52}
-                  clearcoat={0.14}
-                  clearcoatRoughness={0.46}
-                  sheen={0.3}
-                  sheenColor="#ffb59e"
+                  roughness={0.5}
+                  metalness={0.04}
                 />
               </mesh>
 
@@ -1190,20 +1196,22 @@ export function CoupleDirector({ onCustomModelsDetected }) {
     }
 
     if (ashisGroupRef.current) {
+      const rate = 1 - Math.exp(-8.5 * delta);
       ashisGroupRef.current.position.set(
-        lerp(ashisGroupRef.current.position.x, ax, 0.22),
-        lerp(ashisGroupRef.current.position.y, ay, 0.22),
-        lerp(ashisGroupRef.current.position.z, az, 0.22)
+        lerp(ashisGroupRef.current.position.x, ax, rate),
+        lerp(ashisGroupRef.current.position.y, ay, rate),
+        lerp(ashisGroupRef.current.position.z, az, rate)
       );
-      ashisGroupRef.current.rotation.y = lerp(ashisGroupRef.current.rotation.y, aRotY, 0.18);
+      ashisGroupRef.current.rotation.y = lerp(ashisGroupRef.current.rotation.y, aRotY, rate);
     }
     if (kirtiGroupRef.current) {
+      const rate = 1 - Math.exp(-8.5 * delta);
       kirtiGroupRef.current.position.set(
-        lerp(kirtiGroupRef.current.position.x, kx, 0.22),
-        lerp(kirtiGroupRef.current.position.y, ky, 0.22),
-        lerp(kirtiGroupRef.current.position.z, kz, 0.22)
+        lerp(kirtiGroupRef.current.position.x, kx, rate),
+        lerp(kirtiGroupRef.current.position.y, ky, rate),
+        lerp(kirtiGroupRef.current.position.z, kz, rate)
       );
-      kirtiGroupRef.current.rotation.y = lerp(kirtiGroupRef.current.rotation.y, kRotY, 0.18);
+      kirtiGroupRef.current.rotation.y = lerp(kirtiGroupRef.current.rotation.y, kRotY, rate);
     }
     if (coupleLightRef.current) {
       coupleLightRef.current.position.set((ax + kx) * 0.5, (ay + ky) * 0.5 + 2.1, (az + kz) * 0.5 + 2.4);

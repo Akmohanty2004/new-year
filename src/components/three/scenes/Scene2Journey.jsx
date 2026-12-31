@@ -149,16 +149,8 @@ function InstancedBloomingFlowers({ count = 42 }) {
 }
 
 export function Scene2Journey({ liteMode }) {
-  const groupRef = useRef();
   const carraraMaps = useMemo(() => getMarbleTextures('carrara', 2), []);
   const pathMaps = useMemo(() => getMarbleTextures('obsidian', 6), []);
-
-  useFrame(() => {
-    if (groupRef.current) {
-      const p = journeyRuntime.progress;
-      groupRef.current.visible = p >= 0.05 && p <= 0.44;
-    }
-  });
 
   const sakuraSpecs = useMemo(
     () => [
@@ -191,9 +183,9 @@ export function Scene2Journey({ liteMode }) {
   );
 
   return (
-    <group ref={groupRef}>
+    <group>
       <UndulatingTerrain zCenter={-46} width={76} length={56} />
-      <WindGrassField zMin={-72} zMax={-22} count={liteMode ? 650 : 1350} />
+      <WindGrassField zMin={-72} zMax={-22} count={liteMode ? 450 : 750} />
       <ForestFloorDetails zMin={-70} zMax={-22} />
       <NaturalBranchingTrees specs={sakuraSpecs} tint="cherry" isSakura={true} />
 

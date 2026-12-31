@@ -41,8 +41,7 @@ class CanvasErrorBoundary extends Component {
 const MemoizedCanvas = memo(function MemoizedCanvas({ liteMode, extraBloom, onSceneChange }) {
   return (
     <Canvas
-      shadows
-      dpr={liteMode ? [1, 1] : [1, 1.25]}
+      dpr={liteMode ? 1 : [1, 1.25]}
       camera={{ position: [0, 2.35, 14.5], fov: 40, near: 0.1, far: 420 }}
       gl={{
         antialias: true,

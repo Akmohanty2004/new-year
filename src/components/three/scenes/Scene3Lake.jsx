@@ -1,10 +1,8 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { MeshReflectorMaterial } from '@react-three/drei';
 import * as THREE from 'three';
 import { RealisticCandleFlame } from '../RealisticShaders';
 import { getBarkTextures, getMarbleTextures } from '../../../utils/pbrTextures';
-import { journeyRuntime } from '../../../state/journeyStore';
 
 function FloatingCandle({ position, phase }) {
   const groupRef = useRef();
@@ -20,11 +18,11 @@ function FloatingCandle({ position, phase }) {
   return (
     <group ref={groupRef} position={position}>
       <mesh position={[0, 0.02, 0]}>
-        <cylinderGeometry args={[0.19, 0.14, 0.04, 12]} />
-        <meshPhysicalMaterial color="#f5b8d0" roughness={0.45} sheen={0.5} />
+        <cylinderGeometry args={[0.19, 0.14, 0.04, 10]} />
+        <meshStandardMaterial color="#f5b8d0" roughness={0.45} />
       </mesh>
       <mesh position={[0, 0.08, 0]}>
-        <cylinderGeometry args={[0.06, 0.06, 0.1, 10]} />
+        <cylinderGeometry args={[0.06, 0.06, 0.1, 8]} />
         <meshStandardMaterial color="#fff7eb" roughness={0.4} />
       </mesh>
       <RealisticCandleFlame position={[0, 0.13, 0]} scale={1.05} phase={phase} />
@@ -32,14 +30,14 @@ function FloatingCandle({ position, phase }) {
   );
 }
 
-function WishingSkyLanterns({ count = 24, zCenter = -98, spreadZ = 34 }) {
+function WishingSkyLanterns({ count = 18, zCenter = -98, spreadZ = 34 }) {
   const ref = useRef();
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const seeds = useMemo(
     () =>
       Array.from({ length: count }, (_, i) => ({
-        x: ((i % 2 === 0 ? -1 : 1) * (3 + (i % 6) * 2.4)) + Math.sin(i * 3) * 1.5,
-        z: zCenter + ((i / count) - 0.5) * spreadZ,
+        x: (i % 2 === 0 ? -1 : 1) * (3.2 + (i % 6) * 2.2) + Math.sin(i * 3) * 1.4,
+        z: zCenter + (i / count - 0.5) * spreadZ,
         speed: 0.45 + (i % 5) * 0.12,
         phase: i * 1.37,
         scale: 0.22 + (i % 3) * 0.06,
@@ -64,16 +62,80 @@ function WishingSkyLanterns({ count = 24, zCenter = -98, spreadZ = 34 }) {
 
   return (
     <instancedMesh ref={ref} args={[null, null, count]}>
-      <cylinderGeometry args={[0.9, 0.65, 1.3, 10]} />
-      <meshStandardMaterial color="#ffe4a8" emissive="#ff9c42" emissiveIntensity={1.6} toneMapped={false} />
+      <cylinderGeometry args={[0.9, 0.65, 1.3, 8]} />
+      <meshStandardMaterial color="#ffe4a8" emissive="#ff9c42" emissiveIntensity={1.5} toneMapped={false} />
     </instancedMesh>
+  );
+}
+
+/**
+ * Single-pass GLSL Moonlight & Lantern Reflective Lake Water Shader
+ * (Zero double-scene render overhead while delivering crisp moving ripples & moonlight shimmer).
+ */
+function FastReflectiveLakeWater() {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+        },
+        vertexShader: `
+          varying vec3 vWorldPos;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          varying vec3 vWorldPos;
+          varying vec2 vUv;
+
+          void main() {
+            vec2 p = vWorldPos.xz;
+            // Multi-frequency animated wave normal perturbation
+            float w1 = sin(p.x * 1.9 + uTime * 1.1) * cos(p.y * 1.7 - uTime * 0.85);
+            float w2 = sin(p.x * 3.7 - uTime * 1.4 + p.y * 2.3) * 0.5;
+            float ripple = (w1 + w2) * 0.5;
+
+            // Deep midnight lake color
+            vec3 waterBase = mix(vec3(0.025, 0.06, 0.14), vec3(0.055, 0.12, 0.24), 0.5 + 0.5 * ripple);
+
+            // Moonlight reflection column across ripples
+            float moonDist = abs(p.x - 1.5 - ripple * 1.8);
+            float moonRibbon = exp(-moonDist * moonDist * 0.14) * (0.45 + 0.55 * max(0.0, ripple));
+            waterBase += vec3(0.65, 0.78, 0.98) * moonRibbon * 0.58;
+
+            // Warm bridge & floating candle golden shimmer along bridge center
+            float bridgeDist = abs(p.x) - 1.4;
+            float warmGlow = exp(-max(0.0, bridgeDist) * 0.45) * exp(-abs(p.y + 97.0) * 0.06);
+            waterBase += vec3(0.85, 0.55, 0.28) * warmGlow * (0.35 + 0.25 * ripple);
+
+            gl_FragColor = vec4(waterBase, 1.0);
+          }
+        `,
+      }),
+    []
+  );
+
+  useFrame(({ clock }) => {
+    mat.uniforms.uTime.value = clock.getElapsedTime();
+  });
+
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, -97]} material={mat}>
+      <planeGeometry args={[124, 44]} />
+    </mesh>
   );
 }
 
 function GlowingBridge({ woodMaps }) {
   const steps = useMemo(() => {
     const arr = [];
-    const total = 32;
+    const total = 28;
     const zStart = -81;
     const zEnd = -113;
     for (let i = 0; i <= total; i++) {
@@ -89,16 +151,16 @@ function GlowingBridge({ woodMaps }) {
   const railGeometries = useMemo(() => {
     const leftPts = [];
     const rightPts = [];
-    for (let i = 0; i <= 32; i++) {
-      const u = i / 32;
+    for (let i = 0; i <= 28; i++) {
+      const u = i / 28;
       const z = -81 + (-113 - -81) * u;
       const y = Math.sin(u * Math.PI) * 2.15 + 0.92;
       leftPts.push(new THREE.Vector3(-1.28, y, z));
       rightPts.push(new THREE.Vector3(1.28, y, z));
     }
     return [
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftPts), 48, 0.036, 8, false),
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightPts), 48, 0.036, 8, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftPts), 40, 0.036, 8, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightPts), 40, 0.036, 8, false),
     ];
   }, []);
 
@@ -106,8 +168,8 @@ function GlowingBridge({ woodMaps }) {
     <group>
       {steps.map((s) => (
         <group key={s.idx} position={[0, s.y, s.z]} rotation={[s.slope, 0, 0]}>
-          <mesh receiveShadow castShadow>
-            <boxGeometry args={[2.7, 0.12, 0.98]} />
+          <mesh>
+            <boxGeometry args={[2.7, 0.12, 1.12]} />
             <meshStandardMaterial map={woodMaps.map} normalMap={woodMaps.normalMap} roughness={0.62} />
           </mesh>
         </group>
@@ -125,12 +187,12 @@ function GlowingBridge({ woodMaps }) {
           <group key={`post-${s.idx}`} position={[0, s.y, s.z]}>
             {[-1.28, 1.28].map((xSide, k) => (
               <group key={k} position={[xSide, 0.5, 0]}>
-                <mesh castShadow>
+                <mesh>
                   <cylinderGeometry args={[0.045, 0.055, 1.0, 8]} />
                   <meshStandardMaterial color="#2a1d1a" roughness={0.5} />
                 </mesh>
                 <mesh position={[0, 0.54, 0]}>
-                  <sphereGeometry args={[0.085, 10, 10]} />
+                  <sphereGeometry args={[0.085, 8, 8]} />
                   <meshStandardMaterial color="#fff0d4" emissive="#ffbb66" emissiveIntensity={2.0} toneMapped={false} />
                 </mesh>
               </group>
@@ -138,55 +200,18 @@ function GlowingBridge({ woodMaps }) {
           </group>
         ))}
 
-      <pointLight position={[0, 3.8, -97]} color="#ffc78a" intensity={7} distance={26} />
+      <pointLight position={[0, 3.8, -97]} color="#ffc78a" intensity={6.5} distance={26} />
     </group>
   );
 }
 
 export function Scene3Lake({ liteMode }) {
-  const groupRef = useRef();
   const woodMaps = useMemo(() => getBarkTextures('forest', 1, 1), []);
   const shoreMaps = useMemo(() => getMarbleTextures('obsidian', 4), []);
 
-  const waterNormalTex = useMemo(() => {
-    const size = 128;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    const img = ctx.createImageData(size, size);
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const idx = (y * size + x) * 4;
-        const u = (x / size) * Math.PI * 2;
-        const v = (y / size) * Math.PI * 2;
-        const nx = Math.sin(u * 6 + Math.cos(v * 4)) * 0.6 + Math.cos(u * 11 - v * 7) * 0.4;
-        const ny = Math.cos(v * 5 + Math.sin(u * 5)) * 0.6 + Math.sin(v * 13 + u * 8) * 0.4;
-        img.data[idx] = Math.floor((nx * 0.5 + 0.5) * 255);
-        img.data[idx + 1] = Math.floor((ny * 0.5 + 0.5) * 255);
-        img.data[idx + 2] = 255;
-        img.data[idx + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(16, 16);
-    return tex;
-  }, []);
-
-  useFrame((_, delta) => {
-    waterNormalTex.offset.x += delta * 0.015;
-    waterNormalTex.offset.y += delta * 0.01;
-    if (groupRef.current) {
-      const p = journeyRuntime.progress;
-      groupRef.current.visible = p >= 0.22 && p <= 0.62;
-    }
-  });
-
   const floatingCandles = useMemo(() => {
     const arr = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 20; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const x = side * (2.6 + ((i * 7) % 12));
       const z = -78 - ((i * 11) % 36);
@@ -196,48 +221,19 @@ export function Scene3Lake({ liteMode }) {
   }, []);
 
   return (
-    <group ref={groupRef}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -76.5]} receiveShadow>
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -76.5]}>
         <planeGeometry args={[56, 9]} />
         <meshStandardMaterial map={shoreMaps.map} normalMap={shoreMaps.normalMap} roughness={0.85} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -118.5]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -118.5]}>
         <planeGeometry args={[56, 11]} />
         <meshStandardMaterial map={shoreMaps.map} normalMap={shoreMaps.normalMap} roughness={0.85} />
       </mesh>
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, -97]} receiveShadow>
-        <planeGeometry args={[124, 44]} />
-        {liteMode ? (
-          <meshStandardMaterial
-            color="#0b1a30"
-            metalness={0.85}
-            roughness={0.18}
-            normalMap={waterNormalTex}
-            normalScale={[0.3, 0.3]}
-            envMapIntensity={1.6}
-          />
-        ) : (
-          <MeshReflectorMaterial
-            blur={[40, 15]}
-            resolution={256}
-            mixBlur={0.65}
-            mixStrength={1.6}
-            roughness={0.14}
-            depthScale={1.0}
-            minDepthThreshold={0.4}
-            maxDepthThreshold={1.4}
-            color="#0a1628"
-            metalness={0.86}
-            normalMap={waterNormalTex}
-            normalScale={[0.24, 0.24]}
-            mirror={0.78}
-          />
-        )}
-      </mesh>
-
+      <FastReflectiveLakeWater />
       <GlowingBridge woodMaps={woodMaps} />
-      <WishingSkyLanterns count={liteMode ? 12 : 22} zCenter={-98} spreadZ={34} />
+      <WishingSkyLanterns count={liteMode ? 10 : 18} zCenter={-98} spreadZ={34} />
 
       {floatingCandles.map((c, i) => (
         <FloatingCandle key={i} position={c.pos} phase={c.phase} />

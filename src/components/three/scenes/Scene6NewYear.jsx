@@ -417,16 +417,11 @@ function LuxuryCakeAndFlutes({ obsidianMaps }) {
 }
 
 export function Scene6NewYear({ liteMode }) {
-  const groupRef = useRef();
   const obsidianMaps = useMemo(() => getMarbleTextures('obsidian', 3), []);
   const heartGeo = useMemo(() => createHeartGeometry(0.92), []);
   const centerHeartRef = useRef();
 
   useFrame(({ clock }) => {
-    const p = journeyRuntime.progress;
-    if (groupRef.current) {
-      groupRef.current.visible = p >= 0.72;
-    }
     if (centerHeartRef.current) {
       const t = clock.getElapsedTime();
       centerHeartRef.current.rotation.y = Math.sin(t * 1.2) * 0.35;
@@ -435,7 +430,7 @@ export function Scene6NewYear({ liteMode }) {
   });
 
   return (
-    <group ref={groupRef}>
+    <group>
       <RooftopBuildingShell position={[0, 0.05, -256]} width={16.5} depth={17} />
 
       <mesh position={[0, 0.14, -234]} receiveShadow>
