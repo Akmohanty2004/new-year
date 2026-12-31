@@ -1,15 +1,42 @@
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getMarbleTextures } from '../../../utils/pbrTextures';
 import { VolumetricMoonBeam } from '../RealisticShaders';
 import { ForestFloorDetails, NaturalBranchingTrees, UndulatingTerrain, WindGrassField } from '../RealNature';
-import { journeyRuntime } from '../../../state/journeyStore';
+
+function createButterflyWingGeometry() {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.bezierCurveTo(0.025, 0.05, 0.078, 0.058, 0.072, 0.014);
+  s.bezierCurveTo(0.068, -0.005, 0.036, -0.008, 0.026, -0.012);
+  s.bezierCurveTo(0.055, -0.02, 0.052, -0.058, 0.018, -0.054);
+  s.bezierCurveTo(0.006, -0.048, 0.002, -0.024, 0, 0);
+  return new THREE.ShapeGeometry(s, 8);
+}
+
+function createCuppedBlossomGeometry() {
+  const parts = [];
+  for (let i = 0; i < 5; i++) {
+    const ang = (i / 5) * Math.PI * 2;
+    const petal = new THREE.SphereGeometry(0.055, 8, 6);
+    petal.scale(0.75, 0.25, 1.35);
+    petal.rotateX(0.32);
+    petal.translate(0, 0, 0.055);
+    petal.rotateY(ang);
+    parts.push(petal);
+  }
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  return merged;
+}
 
 function GlowingButterfly({ center, phase, color = '#ff9ed2' }) {
   const groupRef = useRef();
   const leftWingRef = useRef();
   const rightWingRef = useRef();
+  const wingGeo = useMemo(() => createButterflyWingGeometry(), []);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -28,17 +55,15 @@ function GlowingButterfly({ center, phase, color = '#ff9ed2' }) {
 
   return (
     <group ref={groupRef} position={center}>
-      <mesh>
-        <capsuleGeometry args={[0.012, 0.05, 4, 6]} />
-        <meshStandardMaterial color="#201824" />
+      <mesh rotation={[Math.PI * 0.4, 0, 0]}>
+        <capsuleGeometry args={[0.008, 0.045, 4, 6]} />
+        <meshStandardMaterial color="#18121c" roughness={0.6} />
       </mesh>
-      <mesh ref={leftWingRef} position={[-0.04, 0, 0]} rotation={[0.35, 0, 0]}>
-        <circleGeometry args={[0.055, 8]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.35} side={THREE.DoubleSide} transparent opacity={0.9} toneMapped={false} />
+      <mesh ref={leftWingRef} geometry={wingGeo} scale={[-1, 1, 1]} rotation={[0.45, 0, 0]}>
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.15} side={THREE.DoubleSide} transparent opacity={0.9} toneMapped={false} />
       </mesh>
-      <mesh ref={rightWingRef} position={[0.04, 0, 0]} rotation={[0.35, 0, 0]}>
-        <circleGeometry args={[0.055, 8]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.35} side={THREE.DoubleSide} transparent opacity={0.9} toneMapped={false} />
+      <mesh ref={rightWingRef} geometry={wingGeo} rotation={[0.45, 0, 0]}>
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.15} side={THREE.DoubleSide} transparent opacity={0.9} toneMapped={false} />
       </mesh>
     </group>
   );
@@ -47,6 +72,8 @@ function GlowingButterfly({ center, phase, color = '#ff9ed2' }) {
 function InstancedForestFlowers({ count = 44 }) {
   const stemRef = useRef();
   const blossomRef = useRef();
+  const coreRef = useRef();
+  const blossomGeo = useMemo(() => createCuppedBlossomGeometry(), []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const colorObj = useMemo(() => new THREE.Color(), []);
 
@@ -56,28 +83,30 @@ function InstancedForestFlowers({ count = 44 }) {
       const side = i % 2 === 0 ? -1 : 1;
       const z = 11 - i * 0.72;
       const x = side * (1.55 + (i % 4) * 0.65);
-      return { x, z, color: palette[i % palette.length], scale: 0.9 + (i % 3) * 0.18 };
+      return { x, z, color: palette[i % palette.length], scale: 0.9 + (i % 3) * 0.18, rotY: i * 1.1 };
     });
   }, [count]);
 
   useLayoutEffect(() => {
     flowers.forEach((f, i) => {
       dummy.position.set(f.x, 0.16 * f.scale, f.z);
-      dummy.rotation.set(0, 0, 0);
+      dummy.rotation.set(0, f.rotY, 0);
       dummy.scale.setScalar(f.scale);
       dummy.updateMatrix();
       stemRef.current.setMatrixAt(i, dummy.matrix);
 
       dummy.position.set(f.x, 0.34 * f.scale, f.z);
-      dummy.scale.set(0.11 * f.scale, 0.06 * f.scale, 0.11 * f.scale);
+      dummy.scale.setScalar(f.scale * 1.05);
       dummy.updateMatrix();
       blossomRef.current.setMatrixAt(i, dummy.matrix);
+      coreRef.current.setMatrixAt(i, dummy.matrix);
 
       colorObj.set(f.color);
       blossomRef.current.setColorAt(i, colorObj);
     });
     stemRef.current.instanceMatrix.needsUpdate = true;
     blossomRef.current.instanceMatrix.needsUpdate = true;
+    coreRef.current.instanceMatrix.needsUpdate = true;
     if (blossomRef.current.instanceColor) blossomRef.current.instanceColor.needsUpdate = true;
   }, [flowers, dummy, colorObj]);
 
@@ -87,9 +116,12 @@ function InstancedForestFlowers({ count = 44 }) {
         <cylinderGeometry args={[0.012, 0.016, 0.32, 6]} />
         <meshStandardMaterial color="#1a4a35" roughness={0.75} />
       </instancedMesh>
-      <instancedMesh ref={blossomRef} args={[null, null, count]}>
-        <sphereGeometry args={[1, 10, 10]} />
-        <meshStandardMaterial emissive="#ffa6c9" emissiveIntensity={0.75} roughness={0.35} />
+      <instancedMesh ref={blossomRef} args={[blossomGeo, null, count]}>
+        <meshStandardMaterial emissive="#8f365c" emissiveIntensity={0.45} roughness={0.38} />
+      </instancedMesh>
+      <instancedMesh ref={coreRef} args={[null, null, count]}>
+        <sphereGeometry args={[0.025, 6, 6]} />
+        <meshBasicMaterial color="#ffe599" toneMapped={false} />
       </instancedMesh>
     </group>
   );
@@ -118,9 +150,9 @@ function InstancedSteppingStones({ stoneMaps }) {
   }, [dummy, colorObj]);
 
   return (
-    <instancedMesh ref={ref} args={[null, null, count]} receiveShadow>
+    <instancedMesh ref={ref} args={[null, null, count]}>
       <cylinderGeometry args={[1, 1.08, 1, 14]} />
-      <meshStandardMaterial map={stoneMaps.map} normalMap={stoneMaps.normalMap} emissive="#6489d4" emissiveIntensity={0.42} roughness={0.5} />
+      <meshStandardMaterial map={stoneMaps.map} normalMap={stoneMaps.normalMap} emissive="#6489d4" emissiveIntensity={0.35} roughness={0.55} />
     </instancedMesh>
   );
 }
@@ -164,7 +196,7 @@ export function Scene1Welcome({ liteMode }) {
       <ForestFloorDetails zMin={-22} zMax={15} />
       <NaturalBranchingTrees specs={treeSpecs} tint="forest" isSakura={false} />
 
-      <pointLight position={[0, 5.8, 4]} color="#9ec2ff" intensity={5.6} distance={30} />
+      <pointLight position={[0, 5.8, 4]} color="#9ec2ff" intensity={5.4} distance={30} />
       <pointLight position={[0, 3.4, -8]} color="#ff9ec4" intensity={3.8} distance={24} />
 
       <VolumetricMoonBeam position={[-2.2, 6.8, 2]} rotation={[0.18, 0, -0.32]} radius={3.5} height={16} />
@@ -172,7 +204,7 @@ export function Scene1Welcome({ liteMode }) {
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -4]}>
         <planeGeometry args={[2.5, 36]} />
-        <meshStandardMaterial map={stoneMaps.map} normalMap={stoneMaps.normalMap} emissive="#47669c" emissiveIntensity={0.28} roughness={0.58} />
+        <meshStandardMaterial map={stoneMaps.map} normalMap={stoneMaps.normalMap} emissive="#47669c" emissiveIntensity={0.24} roughness={0.58} />
       </mesh>
       {[-1.32, 1.32].map((cx, i) => (
         <mesh key={`curb-${i}`} position={[cx, 0.04, -4]}>

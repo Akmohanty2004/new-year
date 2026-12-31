@@ -9,11 +9,21 @@ import { journeyRuntime } from '../../../state/journeyStore';
 function AnimatedCandle({ position, height = 0.24, scale = 1, phase = 0 }) {
   return (
     <group position={position} scale={scale}>
-      <mesh position={[0, height * 0.5, 0]} castShadow>
+      {/* Brass Saucer Holder */}
+      <mesh position={[0, 0.012, 0]}>
+        <cylinderGeometry args={[0.068, 0.055, 0.024, 14]} />
+        <meshStandardMaterial color="#d8b467" metalness={0.88} roughness={0.22} />
+      </mesh>
+      <mesh position={[0, height * 0.5 + 0.018, 0]}>
         <cylinderGeometry args={[0.036, 0.04, height, 10]} />
         <meshStandardMaterial color="#fff8ee" roughness={0.35} />
       </mesh>
-      <RealisticCandleFlame position={[0, height, 0]} scale={1.0} phase={phase} />
+      {/* Clear Glass Hurricane Votive */}
+      <mesh position={[0, height * 0.5 + 0.06, 0]}>
+        <cylinderGeometry args={[0.058, 0.055, height + 0.12, 14, 1, true]} />
+        <meshStandardMaterial color="#fff7eb" transparent opacity={0.2} roughness={0.08} metalness={0.2} side={THREE.DoubleSide} />
+      </mesh>
+      <RealisticCandleFlame position={[0, height + 0.02, 0]} scale={1.0} phase={phase} />
     </group>
   );
 }
@@ -50,24 +60,43 @@ function RedRose({ position, scale = 1 }) {
 }
 
 function ElegantChair({ position, rotationY, velvetMaps }) {
+  const backrestGeo = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.21, 0);
+    s.lineTo(-0.21, 0.44);
+    s.absarc(0, 0.44, 0.21, Math.PI, 0, true);
+    s.lineTo(0.21, 0);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: 0.05,
+      bevelEnabled: true,
+      bevelThickness: 0.015,
+      bevelSize: 0.015,
+      bevelSegments: 3,
+    });
+    geo.center();
+    return geo;
+  }, []);
+
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh castShadow receiveShadow position={[0, 0.48, 0]}>
-        <boxGeometry args={[0.46, 0.08, 0.46]} />
-        <meshPhysicalMaterial map={velvetMaps.map} normalMap={velvetMaps.normalMap} roughness={0.72} sheen={0.9} sheenColor="#a83b64" />
+      {/* Rounded Velvet Cushion */}
+      <mesh position={[0, 0.48, 0]}>
+        <cylinderGeometry args={[0.25, 0.25, 0.08, 20]} />
+        <meshStandardMaterial map={velvetMaps.map} normalMap={velvetMaps.normalMap} roughness={0.76} />
       </mesh>
-      <mesh castShadow position={[0, 0.84, -0.21]}>
-        <boxGeometry args={[0.44, 0.64, 0.07]} />
-        <meshPhysicalMaterial map={velvetMaps.map} normalMap={velvetMaps.normalMap} roughness={0.72} sheen={0.9} sheenColor="#a83b64" />
+      {/* Arched Beveled Velvet Backrest */}
+      <mesh geometry={backrestGeo} position={[0, 0.84, -0.21]}>
+        <meshStandardMaterial map={velvetMaps.map} normalMap={velvetMaps.normalMap} roughness={0.76} />
       </mesh>
       {[
-        [-0.19, 0.24, -0.19],
-        [0.19, 0.24, -0.19],
-        [-0.19, 0.24, 0.19],
-        [0.19, 0.24, 0.19],
+        [-0.17, 0.24, -0.17],
+        [0.17, 0.24, -0.17],
+        [-0.17, 0.24, 0.17],
+        [0.17, 0.24, 0.17],
       ].map(([x, y, z], i) => (
-        <mesh key={i} castShadow position={[x, y, z]}>
-          <cylinderGeometry args={[0.018, 0.014, 0.48, 8]} />
+        <mesh key={i} position={[x, y, z]}>
+          <cylinderGeometry args={[0.02, 0.012, 0.48, 8]} />
           <meshStandardMaterial color="#d8b467" metalness={0.9} roughness={0.18} />
         </mesh>
       ))}

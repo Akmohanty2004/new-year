@@ -6,6 +6,7 @@ import { getBarkTextures, getMarbleTextures } from '../../../utils/pbrTextures';
 
 function FloatingCandle({ position, phase }) {
   const groupRef = useRef();
+  const petalAngles = [0, 1, 2, 3, 4, 5];
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -17,15 +18,31 @@ function FloatingCandle({ position, phase }) {
 
   return (
     <group ref={groupRef} position={position}>
-      <mesh position={[0, 0.02, 0]}>
-        <cylinderGeometry args={[0.19, 0.14, 0.04, 10]} />
-        <meshStandardMaterial color="#f5b8d0" roughness={0.45} />
+      {/* Floating Green Lily Pad */}
+      <mesh rotation={[-Math.PI / 2, 0, phase]} position={[0, 0.008, 0]}>
+        <circleGeometry args={[0.25, 14, 0, Math.PI * 1.85]} />
+        <meshStandardMaterial color="#1d4d32" roughness={0.7} />
       </mesh>
-      <mesh position={[0, 0.08, 0]}>
-        <cylinderGeometry args={[0.06, 0.06, 0.1, 8]} />
+      {/* Sculpted 6-Petal Lotus Cup */}
+      {petalAngles.map((i) => {
+        const ang = (i / 6) * Math.PI * 2;
+        return (
+          <mesh
+            key={i}
+            position={[Math.cos(ang) * 0.11, 0.045, Math.sin(ang) * 0.11]}
+            rotation={[0.55, -ang, 0]}
+            scale={[0.8, 0.35, 1.45]}
+          >
+            <sphereGeometry args={[0.065, 8, 6]} />
+            <meshStandardMaterial color={i % 2 === 0 ? '#f7bfd6' : '#ffd8e8'} roughness={0.45} />
+          </mesh>
+        );
+      })}
+      <mesh position={[0, 0.075, 0]}>
+        <cylinderGeometry args={[0.052, 0.055, 0.09, 10]} />
         <meshStandardMaterial color="#fff7eb" roughness={0.4} />
       </mesh>
-      <RealisticCandleFlame position={[0, 0.13, 0]} scale={1.05} phase={phase} />
+      <RealisticCandleFlame position={[0, 0.125, 0]} scale={1.05} phase={phase} />
     </group>
   );
 }
@@ -153,17 +170,27 @@ function GlowingBridge({ woodMaps }) {
   const railGeometries = useMemo(() => {
     const leftPts = [];
     const rightPts = [];
+    const leftBeamPts = [];
+    const rightBeamPts = [];
     for (let i = 0; i <= 28; i++) {
       const u = i / 28;
       const z = -81 + (-113 - -81) * u;
-      const y = Math.sin(u * Math.PI) * 2.15 + 0.92;
-      leftPts.push(new THREE.Vector3(-1.28, y, z));
-      rightPts.push(new THREE.Vector3(1.28, y, z));
+      const y = Math.sin(u * Math.PI) * 2.15;
+      leftPts.push(new THREE.Vector3(-1.28, y + 0.92, z));
+      rightPts.push(new THREE.Vector3(1.28, y + 0.92, z));
+      leftBeamPts.push(new THREE.Vector3(-1.22, y - 0.12, z));
+      rightBeamPts.push(new THREE.Vector3(1.22, y - 0.12, z));
     }
-    return [
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftPts), 40, 0.036, 8, false),
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightPts), 40, 0.036, 8, false),
-    ];
+    return {
+      rails: [
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftPts), 40, 0.036, 8, false),
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightPts), 40, 0.036, 8, false),
+      ],
+      beams: [
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftBeamPts), 40, 0.08, 8, false),
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightBeamPts), 40, 0.08, 8, false),
+      ],
+    };
   }, []);
 
   return (
@@ -177,7 +204,13 @@ function GlowingBridge({ woodMaps }) {
         </group>
       ))}
 
-      {railGeometries.map((geo, k) => (
+      {railGeometries.beams.map((geo, k) => (
+        <mesh key={`beam-${k}`} geometry={geo}>
+          <meshStandardMaterial map={woodMaps.map} normalMap={woodMaps.normalMap} roughness={0.72} />
+        </mesh>
+      ))}
+
+      {railGeometries.rails.map((geo, k) => (
         <mesh key={k} geometry={geo}>
           <meshStandardMaterial color="#ffe4b5" emissive="#ffba6b" emissiveIntensity={1.55} toneMapped={false} />
         </mesh>

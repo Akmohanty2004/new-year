@@ -47,7 +47,7 @@ const MemoizedCanvas = memo(function MemoizedCanvas({ liteMode, extraBloom, onSc
         antialias: true,
         powerPreference: 'high-performance',
         toneMapping: extraBloom && !liteMode ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.15,
+        toneMappingExposure: 1.06,
       }}
     >
       <Suspense fallback={null}>
@@ -238,7 +238,14 @@ export default function App() {
         </CanvasErrorBoundary>
       </div>
 
-      <div className="pointer-events-none fixed inset-0 z-10 bg-gradient-to-b from-black/20 via-transparent to-black/30" />
+      {/* Zero-cost CSS cinema vignette & warm-cool grading edge */}
+      <div
+        className="pointer-events-none fixed inset-0 z-10"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, transparent 58%, rgba(3, 5, 14, 0.52) 100%)',
+        }}
+      />
 
       <StoryOverlays
         entered={entered}

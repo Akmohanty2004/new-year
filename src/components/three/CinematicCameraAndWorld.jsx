@@ -20,12 +20,14 @@ import { audioEngine } from '../../audio/AudioEngine';
 
 function ProceduralHDREnvironment() {
   return (
-    <Environment resolution={64} frames={1} environmentIntensity={0.68}>
-      <color attach="background" args={['#080d22']} />
-      <Lightformer form="circle" intensity={3.8} color="#c4dbff" scale={14} position={[12, 24, -20]} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={2.4} color="#ffb5c8" scale={[35, 6, 1]} position={[0, 3, -40]} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={1.8} color="#ffd499" scale={[18, 8, 1]} position={[-18, 5, 0]} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={1.5} color="#7a9cf0" scale={[30, 12, 1]} position={[16, 12, 18]} target={[0, 0, 0]} />
+    <Environment resolution={64} frames={1} environmentIntensity={0.48}>
+      <color attach="background" args={['#050817']} />
+      {/* Cool Moonlight Key Reflection */}
+      <Lightformer form="circle" intensity={4.2} color="#9ec2ff" scale={14} position={[12, 24, -20]} target={[0, 0, 0]} />
+      {/* Warm Tungsten Horizon Bounce */}
+      <Lightformer form="rect" intensity={2.1} color="#ffa882" scale={[35, 5, 1]} position={[0, 2.5, -40]} target={[0, 0, 0]} />
+      {/* Deep Indigo Sky Fill */}
+      <Lightformer form="rect" intensity={1.1} color="#4d6fd4" scale={[30, 12, 1]} position={[16, 12, 18]} target={[0, 0, 0]} />
     </Environment>
   );
 }
@@ -58,12 +60,12 @@ function DynamicEnvironmentLighting() {
 
   const targetColors = useMemo(
     () => ({
-      welcome: new THREE.Color('#091026'),
-      journey: new THREE.Color('#1a0e29'),
-      lake: new THREE.Color('#091830'),
-      dinner: new THREE.Color('#180e24'),
-      proposal: new THREE.Color('#1c0b20'),
-      newyear: new THREE.Color('#0d0b24'),
+      welcome: new THREE.Color('#050918'),
+      journey: new THREE.Color('#10081c'),
+      lake: new THREE.Color('#051022'),
+      dinner: new THREE.Color('#0f0818'),
+      proposal: new THREE.Color('#120718'),
+      newyear: new THREE.Color('#08061a'),
     }),
     []
   );
@@ -81,10 +83,11 @@ function DynamicEnvironmentLighting() {
 
   return (
     <>
-      <fogExp2 attach="fog" args={['#091026', 0.0052]} />
-      <ambientLight intensity={0.68} color="#b4ccff" />
-      <hemisphereLight args={['#c4daff', '#321e34', 0.85]} />
-      <directionalLight ref={dirLightRef} position={[16, 28, -20]} intensity={1.55} color="#e3eeff" />
+      <fogExp2 attach="fog" args={['#050918', 0.0056]} />
+      {/* Balanced Hollywood night contrast: deep shadow floor + strong moonlight/tungsten key */}
+      <ambientLight intensity={0.32} color="#8ba8ea" />
+      <hemisphereLight args={['#a4c4ff', '#22121f', 0.52]} />
+      <directionalLight ref={dirLightRef} position={[16, 28, -20]} intensity={1.75} color="#cfe2ff" />
     </>
   );
 }

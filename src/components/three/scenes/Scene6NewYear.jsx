@@ -297,6 +297,15 @@ function GoldenConfetti({ count = 200 }) {
 
 function FloatingBalloon({ position, color, phase }) {
   const ref = useRef();
+  const ribbonGeo = useMemo(() => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.39, 0),
+      new THREE.Vector3(0.05, -0.68, 0.02),
+      new THREE.Vector3(-0.04, -1.02, -0.02),
+      new THREE.Vector3(0.03, -1.45, 0.01),
+    ]);
+    return new THREE.TubeGeometry(curve, 16, 0.005, 5, false);
+  }, []);
 
   useFrame(({ clock }) => {
     if (ref.current) {
@@ -308,13 +317,18 @@ function FloatingBalloon({ position, color, phase }) {
 
   return (
     <group ref={ref} position={position}>
-      <mesh scale={[1, 1.22, 1]} castShadow>
+      <mesh scale={[1, 1.22, 1]}>
         <sphereGeometry args={[0.32, 18, 18]} />
-        <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={0.35} roughness={0.14} metalness={0.25} clearcoat={1} />
+        <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={0.32} roughness={0.14} metalness={0.25} clearcoat={1} />
       </mesh>
-      <mesh position={[0, -0.95, 0]}>
-        <cylinderGeometry args={[0.004, 0.004, 1.4, 6]} />
-        <meshStandardMaterial color="#e8d6a8" />
+      {/* Balloon Knot Collar */}
+      <mesh position={[0, -0.39, 0]}>
+        <coneGeometry args={[0.028, 0.04, 8]} />
+        <meshStandardMaterial color={color} roughness={0.35} />
+      </mesh>
+      {/* Gently Curved Silk Ribbon */}
+      <mesh geometry={ribbonGeo}>
+        <meshStandardMaterial color="#e8d6a8" metalness={0.65} roughness={0.3} />
       </mesh>
     </group>
   );
@@ -391,12 +405,27 @@ function LuxuryCakeAndFlutes({ obsidianMaps }) {
           <cylinderGeometry args={[0.19, 0.2, 0.22, 24]} />
           <meshPhysicalMaterial color="#fff6ee" roughness={0.42} sheen={0.4} />
         </mesh>
-        {[0.92, 1.21, 1.47].map((y, idx) => (
-          <mesh key={idx} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.43 - idx * 0.12, 0.012, 8, 24]} />
-            <meshStandardMaterial color="#e8c36e" metalness={0.94} roughness={0.14} />
-          </mesh>
-        ))}
+        {[0.92, 1.21, 1.47].map((y, idx) => {
+          const r = 0.43 - idx * 0.12;
+          return (
+            <group key={idx} position={[0, y, 0]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[r, 0.012, 8, 24]} />
+                <meshStandardMaterial color="#e8c36e" metalness={0.94} roughness={0.14} />
+              </mesh>
+              {/* Decorative Red Sugar Roses along Tier Rim */}
+              {[0, 1, 2, 3].map((k) => {
+                const a = (k / 4) * Math.PI * 2 + idx * 0.4;
+                return (
+                  <mesh key={k} position={[Math.cos(a) * r, 0.02, Math.sin(a) * r]}>
+                    <sphereGeometry args={[0.026, 8, 8]} />
+                    <meshStandardMaterial color="#c9184a" roughness={0.45} />
+                  </mesh>
+                );
+              })}
+            </group>
+          );
+        })}
         <Text position={[0, 1.82, 0]} fontSize={0.16} color="#ffe08a" anchorX="center" anchorY="middle">
           2027
         </Text>

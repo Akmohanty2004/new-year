@@ -1,19 +1,39 @@
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { journeyRuntime } from '../../../state/journeyStore';
 import { RealisticCandleFlame } from '../RealisticShaders';
 import { getFabricTextures, getMarbleTextures } from '../../../utils/pbrTextures';
 import { RooftopBuildingShell } from '../RealArchitecture';
 
+function createArchRoseGeometry() {
+  const parts = [];
+  const center = new THREE.SphereGeometry(0.48, 8, 6);
+  parts.push(center);
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * Math.PI * 2;
+    const p = new THREE.SphereGeometry(0.55, 7, 5);
+    p.scale(0.85, 1.05, 0.35);
+    p.translate(0, 0, 0.42);
+    p.rotateY(ang);
+    parts.push(p);
+  }
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  return merged;
+}
+
 function ProposalRoseArch({ position }) {
   const roseInstancedRef = useRef();
+  const leafInstancedRef = useRef();
+  const roseGeo = useMemo(() => createArchRoseGeometry(), []);
   const total = 56;
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const colorObj = useMemo(() => new THREE.Color(), []);
 
   useLayoutEffect(() => {
-    const palette = ['#c9184a', '#ff4d6d', '#ff85a1'];
+    const palette = ['#c9184a', '#ff4d6d', '#e63968'];
     for (let i = 0; i < total; i++) {
       const u = i / (total - 1);
       const angle = u * Math.PI;
@@ -23,35 +43,51 @@ function ProposalRoseArch({ position }) {
       const y = i < 7 ? (i / 7) * 1.05 : i > total - 8 ? ((total - 1 - i) / 7) * 1.05 : ry;
       const jx = Math.sin(i * 3.7) * 0.12;
       const jz = Math.cos(i * 4.3) * 0.14;
-      const sc = 0.14 + (i % 4) * 0.025;
+      const sc = 0.14 + (i % 4) * 0.024;
       dummy.position.set(x + jx, y, jz);
+      dummy.rotation.set(i * 0.5, i * 0.8, 0);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       roseInstancedRef.current.setMatrixAt(i, dummy.matrix);
       colorObj.set(palette[i % 3]);
       roseInstancedRef.current.setColorAt(i, colorObj);
+
+      dummy.position.set(x + jx * 1.2, y - 0.04, jz - 0.04);
+      dummy.rotation.set(0.4, i * 1.1, 0.3);
+      dummy.scale.set(0.18, 0.04, 0.28);
+      dummy.updateMatrix();
+      leafInstancedRef.current.setMatrixAt(i, dummy.matrix);
     }
     roseInstancedRef.current.instanceMatrix.needsUpdate = true;
+    leafInstancedRef.current.instanceMatrix.needsUpdate = true;
     if (roseInstancedRef.current.instanceColor) roseInstancedRef.current.instanceColor.needsUpdate = true;
   }, [dummy, colorObj]);
 
   return (
     <group position={position}>
-      <mesh position={[-2.55, 0.55, 0]} castShadow>
-        <cylinderGeometry args={[0.06, 0.07, 1.1, 10]} />
-        <meshStandardMaterial color="#1f3b2c" roughness={0.8} />
-      </mesh>
-      <mesh position={[2.55, 0.55, 0]} castShadow>
-        <cylinderGeometry args={[0.06, 0.07, 1.1, 10]} />
-        <meshStandardMaterial color="#1f3b2c" roughness={0.8} />
-      </mesh>
+      {/* Weighted Brass & Stone Arch Base Plinths */}
+      {[-2.55, 2.55].map((px, i) => (
+        <group key={i} position={[px, 0, 0]}>
+          <mesh position={[0, 0.09, 0]}>
+            <cylinderGeometry args={[0.24, 0.28, 0.18, 12]} />
+            <meshStandardMaterial color="#d8b467" metalness={0.88} roughness={0.22} />
+          </mesh>
+          <mesh position={[0, 0.6, 0]}>
+            <cylinderGeometry args={[0.06, 0.07, 1.05, 10]} />
+            <meshStandardMaterial color="#1f3b2c" roughness={0.8} />
+          </mesh>
+        </group>
+      ))}
       <mesh position={[0, 1.05, 0]}>
         <torusGeometry args={[2.55, 0.08, 10, 40, Math.PI]} />
         <meshStandardMaterial color="#1b3626" roughness={0.8} />
       </mesh>
-      <instancedMesh ref={roseInstancedRef} args={[null, null, total]}>
-        <sphereGeometry args={[1, 10, 10]} />
-        <meshPhysicalMaterial emissive="#5c0a22" emissiveIntensity={0.35} roughness={0.42} sheen={0.55} />
+      <instancedMesh ref={leafInstancedRef} args={[null, null, total]}>
+        <sphereGeometry args={[1, 6, 5]} />
+        <meshStandardMaterial color="#1f4d32" roughness={0.68} />
+      </instancedMesh>
+      <instancedMesh ref={roseInstancedRef} args={[roseGeo, null, total]}>
+        <meshStandardMaterial emissive="#5c0a22" emissiveIntensity={0.28} roughness={0.42} />
       </instancedMesh>
     </group>
   );
