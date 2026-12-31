@@ -1,4 +1,4 @@
-import React, { Component, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Component, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import gsap from 'gsap';
@@ -38,16 +38,37 @@ class CanvasErrorBoundary extends Component {
   }
 }
 
+const MemoizedCanvas = memo(function MemoizedCanvas({ liteMode, extraBloom, onSceneChange }) {
+  return (
+    <Canvas
+      shadows
+      dpr={liteMode ? [1, 1] : [1, 1.25]}
+      camera={{ position: [0, 2.35, 14.5], fov: 40, near: 0.1, far: 420 }}
+      gl={{
+        antialias: true,
+        powerPreference: 'high-performance',
+        toneMapping: extraBloom && !liteMode ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.15,
+      }}
+    >
+      <Suspense fallback={null}>
+        <CinematicWorld liteMode={liteMode} extraBloom={extraBloom} onSceneChange={onSceneChange} />
+      </Suspense>
+    </Canvas>
+  );
+});
+
 export default function App() {
   const scrollTrackRef = useRef(null);
   const scrollTriggerRef = useRef(null);
 
   const [webglSupported] = useState(() => checkWebGLSupport());
   const [liteMode, setLiteMode] = useState(() => window.innerWidth < 768);
+  const [extraBloom, setExtraBloom] = useState(false);
   const [entered, setEntered] = useState(false);
   const [activeSceneIndex, setActiveSceneIndex] = useState(0);
-  const [sceneLocal, setSceneLocal] = useState(0);
-  const [progressDisplay, setProgressDisplay] = useState(0);
+  const [lakeSecondQuote, setLakeSecondQuote] = useState(false);
+  const [proposalReady, setProposalReady] = useState(false);
   const [proposalAccepted, setProposalAccepted] = useState(false);
   const [proposalReplyLabel, setProposalReplyLabel] = useState('');
   const [musicEnabled, setMusicEnabled] = useState(false);
@@ -64,7 +85,7 @@ export default function App() {
     return () => window.removeEventListener('pointermove', onMove);
   }, []);
 
-  // Lock body scroll before entry; keep manual scrollbar synced cleanly when paused
+  // Lock body scroll before entry
   useEffect(() => {
     if (!entered) {
       window.scrollTo(0, 0);
@@ -94,7 +115,6 @@ export default function App() {
     });
     scrollTriggerRef.current = trigger;
 
-    // If user actively scrolls mouse wheel during auto-play, hand control smoothly to manual scroll
     const onUserWheel = () => {
       if (journeyRuntime.autoCruise) {
         const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
@@ -116,16 +136,23 @@ export default function App() {
     };
   }, [entered]);
 
-  // Lightweight HUD synchronization (~12 Hz)
+  // Zero-chatter milestone check: only updates React state when scene or caption boolean threshold flips
   useEffect(() => {
     if (!entered) return;
     const timer = setInterval(() => {
       const p = journeyRuntime.progress;
-      const { index, local } = getSceneAtProgress(p);
+      const { scene, index, local } = getSceneAtProgress(p);
       setActiveSceneIndex((prev) => (prev !== index ? index : prev));
-      setSceneLocal(local);
-      setProgressDisplay(p);
-    }, 85);
+
+      if (scene.id === 'lake') {
+        const nextQuote = local >= 0.52;
+        setLakeSecondQuote((prev) => (prev !== nextQuote ? nextQuote : prev));
+      }
+      if (scene.id === 'proposal') {
+        const nextReady = local >= 0.45;
+        setProposalReady((prev) => (prev !== nextReady ? nextReady : prev));
+      }
+    }, 200);
     return () => clearInterval(timer);
   }, [entered]);
 
@@ -142,7 +169,6 @@ export default function App() {
   const handleJumpToScene = useCallback((sceneIdx) => {
     const target = SCENES[sceneIdx];
     if (!target) return;
-    const resumeCruise = true;
     journeyRuntime.autoCruise = false;
     setAutoCruise(false);
 
@@ -153,8 +179,8 @@ export default function App() {
       onComplete: () => {
         const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
         if (maxScroll > 0) window.scrollTo(0, maxScroll * target.cameraAnchor);
-        journeyRuntime.autoCruise = resumeCruise;
-        setAutoCruise(resumeCruise);
+        journeyRuntime.autoCruise = true;
+        setAutoCruise(true);
       },
     });
   }, []);
@@ -195,9 +221,7 @@ export default function App() {
     setActiveSceneIndex(index);
   }, []);
 
-  const fallbackUi = (
-    <FallbackExperience musicEnabled={musicEnabled} onToggleMusic={handleToggleMusic} />
-  );
+  const fallbackUi = <FallbackExperience musicEnabled={musicEnabled} onToggleMusic={handleToggleMusic} />;
 
   if (!webglSupported) {
     return fallbackUi;
@@ -209,35 +233,19 @@ export default function App() {
     <div className="relative bg-[#040611] text-white">
       <LoadingScreen />
 
-      {/* Fixed Fullscreen 3D Canvas */}
       <div className="fixed inset-0 z-0 h-screen w-screen">
         <CanvasErrorBoundary fallback={fallbackUi}>
-          <Canvas
-            shadows
-            dpr={liteMode ? [1, 1.1] : [1, 1.5]}
-            camera={{ position: [0, 2.35, 14.5], fov: 40, near: 0.1, far: 420 }}
-            gl={{
-              antialias: true,
-              powerPreference: 'high-performance',
-              toneMapping: liteMode ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping,
-              toneMappingExposure: 1.12,
-            }}
-          >
-            <Suspense fallback={null}>
-              <CinematicWorld liteMode={liteMode} onSceneChange={handleSceneChange} />
-            </Suspense>
-          </Canvas>
+          <MemoizedCanvas liteMode={liteMode} extraBloom={extraBloom} onSceneChange={handleSceneChange} />
         </CanvasErrorBoundary>
       </div>
 
-      {/* Subtle Cinematic Vignette Gradient */}
-      <div className="pointer-events-none fixed inset-0 z-10 bg-gradient-to-b from-black/25 via-transparent to-black/35" />
+      <div className="pointer-events-none fixed inset-0 z-10 bg-gradient-to-b from-black/20 via-transparent to-black/30" />
 
-      {/* Interactive Story Text & Buttons */}
       <StoryOverlays
         entered={entered}
         activeScene={activeScene}
-        sceneLocal={sceneLocal}
+        lakeSecondQuote={lakeSecondQuote}
+        proposalReady={proposalReady}
         proposalAccepted={proposalAccepted}
         proposalReplyLabel={proposalReplyLabel}
         onEnterWorld={handleEnterWorld}
@@ -245,20 +253,20 @@ export default function App() {
         onJumpToScene={handleJumpToScene}
       />
 
-      {/* Audio, Quality & Auto-Play Controls */}
       <HudControls
         entered={entered}
         musicEnabled={musicEnabled}
         volume={volume}
         autoCruise={autoCruise}
         liteMode={liteMode}
+        extraBloom={extraBloom}
         onToggleMusic={handleToggleMusic}
         onChangeVolume={handleChangeVolume}
         onToggleAutoCruise={handleToggleAutoCruise}
         onToggleLiteMode={() => setLiteMode((prev) => !prev)}
+        onToggleExtraBloom={() => setExtraBloom((prev) => !prev)}
       />
 
-      {/* Scrollable GSAP Narrative Timeline Track */}
       <div
         ref={scrollTrackRef}
         aria-hidden="true"

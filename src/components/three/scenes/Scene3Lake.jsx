@@ -173,10 +173,10 @@ export function Scene3Lake({ liteMode }) {
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, -97]} receiveShadow>
         <planeGeometry args={[124, 44]} />
         <MeshReflectorMaterial
-          blur={liteMode ? [120, 30] : [220, 60]}
-          resolution={liteMode ? 256 : 512}
-          mixBlur={0.75}
-          mixStrength={1.8}
+          blur={liteMode ? [0, 0] : [40, 15]}
+          resolution={256}
+          mixBlur={0.65}
+          mixStrength={1.6}
           roughness={0.14}
           depthScale={1.0}
           minDepthThreshold={0.4}
@@ -185,7 +185,7 @@ export function Scene3Lake({ liteMode }) {
           metalness={0.86}
           normalMap={waterNormalTex}
           normalScale={[0.24, 0.24]}
-          mirror={0.8}
+          mirror={0.78}
         />
       </mesh>
 

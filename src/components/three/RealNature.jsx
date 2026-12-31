@@ -40,8 +40,7 @@ export function UndulatingTerrain({ zCenter = -4, width = 76, length = 54 }) {
       <meshStandardMaterial
         map={terrainMaps.map}
         normalMap={terrainMaps.normalMap}
-        normalScale={[0.85, 0.85]}
-        roughnessMap={terrainMaps.roughnessMap}
+        normalScale={[0.8, 0.8]}
         roughness={0.95}
       />
     </mesh>
@@ -49,16 +48,16 @@ export function UndulatingTerrain({ zCenter = -4, width = 76, length = 54 }) {
 }
 
 /**
- * 5,000+ GPU-wind-animated individual grass blades over undulating terrain in 1 draw call.
+ * GPU-wind-animated individual grass blades over undulating terrain in 1 draw call.
  */
-export function WindGrassField({ zMin = -72, zMax = 16, count = 4800 }) {
+export function WindGrassField({ zMin = -72, zMax = 16, count = 1350 }) {
   const meshRef = useRef();
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const colorObj = useMemo(() => new THREE.Color(), []);
 
   const bladeGeo = useMemo(() => {
-    const geo = new THREE.ConeGeometry(0.028, 0.34, 3, 3);
-    geo.translate(0, 0.17, 0);
+    const geo = new THREE.ConeGeometry(0.042, 0.38, 3, 2);
+    geo.translate(0, 0.19, 0);
     return geo;
   }, []);
 
@@ -121,7 +120,7 @@ export function WindGrassField({ zMin = -72, zMax = 16, count = 4800 }) {
     windMat.userData.uTime.value = clock.getElapsedTime();
   });
 
-  return <instancedMesh ref={meshRef} args={[bladeGeo, windMat, count]} receiveShadow />;
+  return <instancedMesh ref={meshRef} args={[bladeGeo, windMat, count]} />;
 }
 
 /**
@@ -194,7 +193,7 @@ export function NaturalBranchingTrees({ specs, tint = 'forest', isSakura = false
           addLimb(tStart, tEnd, 0.05 * sc, 0.02 * sc, 5);
 
           // Leaf cluster cards around each twig tip
-          const cardCount = isSakura ? 11 : 10;
+          const cardCount = isSakura ? 7 : 6;
           for (let lf = 0; lf < cardCount; lf++) {
             const p = tStart.clone().lerp(tEnd, 0.45 + rnd() * 0.65);
             p.x += (rnd() - 0.5) * 0.95 * sc;
@@ -203,7 +202,7 @@ export function NaturalBranchingTrees({ specs, tint = 'forest', isSakura = false
             leaves.push({
               pos: p,
               rot: new THREE.Euler(rnd() * Math.PI, rnd() * Math.PI * 2, rnd() * Math.PI),
-              scale: (0.45 + rnd() * 0.42) * sc,
+              scale: (0.58 + rnd() * 0.45) * sc,
               tint: 0.78 + rnd() * 0.35,
             });
           }
@@ -281,7 +280,7 @@ export function NaturalBranchingTrees({ specs, tint = 'forest', isSakura = false
       <mesh geometry={mergedWoodGeo} castShadow receiveShadow>
         <meshStandardMaterial map={barkMaps.map} normalMap={barkMaps.normalMap} normalScale={[1.15, 1.15]} roughness={0.94} />
       </mesh>
-      <instancedMesh ref={leavesRef} args={[leafCardGeo, leafWindMat, leafPlacements.length]} castShadow />
+      <instancedMesh ref={leavesRef} args={[leafCardGeo, leafWindMat, leafPlacements.length]} />
     </group>
   );
 }

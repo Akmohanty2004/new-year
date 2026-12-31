@@ -158,11 +158,11 @@ export function Scene4Dinner() {
             <group position={[k === 0 ? 0.1 : -0.1, 0, 0.16]}>
               <mesh position={[0, 0.05, 0]}>
                 <cylinderGeometry args={[0.006, 0.032, 0.1, 8]} />
-                <meshPhysicalMaterial color="#ffffff" transmission={0.85} roughness={0.04} />
+                <meshPhysicalMaterial color="#eef5ff" transparent opacity={0.48} roughness={0.05} clearcoat={1} />
               </mesh>
               <mesh position={[0, 0.13, 0]}>
                 <cylinderGeometry args={[0.04, 0.024, 0.09, 12]} />
-                <meshPhysicalMaterial color="#ffe8ed" transmission={0.82} roughness={0.04} />
+                <meshPhysicalMaterial color="#ffe8ed" transparent opacity={0.42} roughness={0.05} clearcoat={1} />
               </mesh>
             </group>
           </group>

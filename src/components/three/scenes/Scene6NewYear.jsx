@@ -270,11 +270,11 @@ function LuxuryCakeAndFlutes({ obsidianMaps }) {
           <group key={idx} position={[x, 0.9, 0]}>
             <mesh position={[0, 0.08, 0]}>
               <cylinderGeometry args={[0.008, 0.04, 0.16, 10]} />
-              <meshPhysicalMaterial color="#ffffff" transmission={0.85} roughness={0.04} />
+              <meshPhysicalMaterial color="#eef5ff" transparent opacity={0.48} roughness={0.05} clearcoat={1} />
             </mesh>
             <mesh position={[0, 0.24, 0]}>
               <cylinderGeometry args={[0.042, 0.018, 0.19, 14]} />
-              <meshPhysicalMaterial color="#fff8e0" transmission={0.82} roughness={0.04} />
+              <meshPhysicalMaterial color="#fff8e0" transparent opacity={0.42} roughness={0.05} clearcoat={1} />
             </mesh>
             <mesh position={[0, 0.23, 0]}>
               <cylinderGeometry args={[0.036, 0.016, 0.14, 12]} />

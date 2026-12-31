@@ -108,30 +108,27 @@ export function RealisticCitySkyline() {
       {/* Main Glass Curtain-Wall Towers */}
       <instancedMesh ref={mainTowerRef} args={[null, null, towerCount]}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshPhysicalMaterial
+        <meshStandardMaterial
           map={glassMaps.map}
           emissive="#ffd499"
           emissiveMap={glassMaps.emissiveMap}
-          emissiveIntensity={0.92}
+          emissiveIntensity={0.95}
           roughnessMap={glassMaps.roughnessMap}
-          roughness={0.18}
+          roughness={0.22}
           metalness={0.62}
-          clearcoat={0.75}
-          clearcoatRoughness={0.15}
         />
       </instancedMesh>
 
       {/* Architectural Setback Crowns */}
       <instancedMesh ref={crownTierRef} args={[null, null, towerCount]}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshPhysicalMaterial
+        <meshStandardMaterial
           map={glassMaps.map}
           emissive="#ffe2b8"
           emissiveMap={glassMaps.emissiveMap}
-          emissiveIntensity={1.08}
-          roughness={0.16}
+          emissiveIntensity={1.1}
+          roughness={0.2}
           metalness={0.68}
-          clearcoat={0.85}
         />
       </instancedMesh>
 
@@ -152,27 +149,25 @@ export function RealisticCitySkyline() {
         <group key={i} position={hb.pos}>
           <mesh>
             <boxGeometry args={[hb.w, hb.h, hb.d]} />
-            <meshPhysicalMaterial
+            <meshStandardMaterial
               map={glassMaps.map}
               emissive="#ffd69c"
               emissiveMap={glassMaps.emissiveMap}
-              emissiveIntensity={1.05}
-              roughness={0.15}
+              emissiveIntensity={1.08}
+              roughness={0.2}
               metalness={0.65}
-              clearcoat={0.85}
             />
           </mesh>
           {/* Stepped Upper Crown */}
           <mesh position={[0, hb.h * 0.5 + 4, 0]}>
             <boxGeometry args={[hb.w * 0.72, 8, hb.d * 0.72]} />
-            <meshPhysicalMaterial
+            <meshStandardMaterial
               map={glassMaps.map}
               emissive="#ffe4ba"
               emissiveMap={glassMaps.emissiveMap}
-              emissiveIntensity={1.15}
-              roughness={0.14}
+              emissiveIntensity={1.18}
+              roughness={0.18}
               metalness={0.7}
-              clearcoat={0.9}
             />
           </mesh>
           {/* Glowing Roof Parapet Trim */}

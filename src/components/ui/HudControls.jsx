@@ -10,10 +10,12 @@ export function HudControls({
   volume,
   autoCruise,
   liteMode,
+  extraBloom,
   onToggleMusic,
   onChangeVolume,
   onToggleAutoCruise,
   onToggleLiteMode,
+  onToggleExtraBloom,
 }) {
   return (
     <header
@@ -57,11 +59,21 @@ export function HudControls({
         </div>
 
         <button
+          onClick={onToggleExtraBloom}
+          title={extraBloom ? 'Bloom ON (Click for Ultra-Smooth 60fps)' : 'Ultra-Smooth 60fps (Click for Extra Glow)'}
+          className={`glass-panel flex items-center rounded-full p-2 text-xs transition hover:border-amber-200/40 ${
+            extraBloom ? 'text-amber-300' : 'text-slate-300'
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+        </button>
+
+        <button
           onClick={onToggleLiteMode}
-          title={liteMode ? 'Switch to Cinema Quality' : 'Switch to Lite Performance'}
+          title={liteMode ? 'Switch to Full 3D Detail' : 'Switch to Lite Performance'}
           className="glass-panel flex items-center rounded-full p-2 text-xs text-slate-200 transition hover:border-amber-200/40"
         >
-          {liteMode ? <Monitor className="h-3.5 w-3.5 text-sky-300" /> : <Sparkles className="h-3.5 w-3.5 text-amber-300" />}
+          <Monitor className={`h-3.5 w-3.5 ${liteMode ? 'text-sky-300' : 'text-emerald-300'}`} />
         </button>
       </div>
     </header>

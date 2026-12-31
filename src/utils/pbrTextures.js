@@ -304,6 +304,89 @@ export function getLeafTexture(isSakura = false) {
   return tex;
 }
 
+export function getNightSkyEquirectTexture() {
+  const key = 'night-sky-equirect';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(w, h);
+
+  for (let y = 0; y < h; y++) {
+    const v = 1 - y / (h - 1); // 1 = zenith, 0 = nadir
+    const elev = Math.max(0, (v - 0.45) / 0.55);
+    for (let x = 0; x < w; x++) {
+      const u = x / w;
+      const idx = (y * w + x) * 4;
+
+      // Zenith -> Mid -> Horizon atmospheric gradient
+      let r = 24 * (1 - elev) + 6 * elev;
+      let g = 22 * (1 - elev) + 12 * elev;
+      let b = 46 * (1 - elev) + 32 * elev;
+
+      // Pre-baked diagonal Milky Way band
+      const bandCenter = 0.5 + Math.sin(u * Math.PI * 2) * 0.18;
+      const bandDist = Math.abs(elev - bandCenter);
+      const bandMask = Math.exp(-bandDist * bandDist * 26) * Math.max(0, Math.min(1, elev * 3));
+      const dust = fbm(u * 10, elev * 8, 3, 193);
+      const rift = fbm(u * 18, elev * 14, 2, 241);
+      const mw = bandMask * dust * (0.4 + 0.6 * rift);
+
+      r += mw * 36;
+      g += mw * 42;
+      b += mw * 72;
+
+      img.data[idx] = Math.min(255, Math.round(r));
+      img.data[idx + 1] = Math.min(255, Math.round(g));
+      img.data[idx + 2] = Math.min(255, Math.round(b));
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+export function getCloudLayerTexture() {
+  const key = 'night-cloud-layer';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // Seamless periodic coordinates using sin/cos mapping or blended fbm
+      const u = (x / size) * 4;
+      const v = (y / size) * 4;
+      const n = fbm(u, v, 3, 317);
+      const alpha = Math.max(0, Math.min(1, (n - 0.48) * 2.4));
+      const idx = (y * size + x) * 4;
+      img.data[idx] = 135;
+      img.data[idx + 1] = 155;
+      img.data[idx + 2] = 205;
+      img.data[idx + 3] = Math.round(alpha * 95);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
 export function getMoonTexture() {
   const key = 'lunar-surface';
   if (textureCache.has(key)) return textureCache.get(key);

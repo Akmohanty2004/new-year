@@ -5,7 +5,8 @@ import { Sparkles, ArrowRight } from 'lucide-react';
 export function StoryOverlays({
   entered,
   activeScene,
-  sceneLocal,
+  lakeSecondQuote,
+  proposalReady,
   proposalAccepted,
   proposalReplyLabel,
   onEnterWorld,
@@ -88,7 +89,7 @@ export function StoryOverlays({
                 exit={{ opacity: 0 }}
                 className="mx-auto max-w-2xl text-center font-romantic text-2xl italic text-amber-50/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-3xl"
               >
-                {sceneLocal < 0.52
+                {!lakeSecondQuote
                   ? '“Every step beside you turns ordinary time into magic...”'
                   : '“With you, even silence feels like my favorite song.”'}
               </motion.p>
@@ -115,7 +116,7 @@ export function StoryOverlays({
                 className="pointer-events-auto mx-auto w-full max-w-2xl"
               >
                 {!proposalAccepted ? (
-                  sceneLocal >= 0.45 ? (
+                  proposalReady ? (
                     <div className="glass-panel rounded-3xl border-rose-200/25 px-6 py-5 text-center sm:px-8 sm:py-6">
                       <div className="space-y-1.5 font-romantic text-xl italic leading-snug text-white sm:text-2xl">
                         <p>Kirti, you make every moment of my life beautiful.</p>

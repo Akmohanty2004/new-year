@@ -167,7 +167,7 @@ export function Scene1Welcome({ liteMode }) {
   return (
     <group ref={groupRef}>
       <UndulatingTerrain zCenter={-4} width={76} length={52} />
-      <WindGrassField zMin={-22} zMax={16} count={liteMode ? 1100 : 2600} />
+      <WindGrassField zMin={-22} zMax={16} count={liteMode ? 650 : 1350} />
       <ForestFloorDetails zMin={-22} zMax={15} />
       <NaturalBranchingTrees specs={treeSpecs} tint="forest" isSakura={false} />
 

@@ -92,12 +92,12 @@ export function ProposalRingBox({ openAmountRef, visibleRef }) {
           color="#ffffff"
           emissive="#fff6d6"
           emissiveIntensity={1.6}
-          roughness={0.01}
-          metalness={0.06}
-          transmission={0.92}
-          ior={2.417}
-          thickness={0.05}
+          roughness={0.02}
+          metalness={0.25}
+          transparent
+          opacity={0.9}
           clearcoat={1}
+          envMapIntensity={2.5}
         />
       </mesh>
       <mesh ref={haloRef} position={[0, 0.08, 0.01]}>

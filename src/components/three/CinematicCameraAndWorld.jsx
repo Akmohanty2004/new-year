@@ -19,7 +19,7 @@ import { audioEngine } from '../../audio/AudioEngine';
 
 function ProceduralHDREnvironment() {
   return (
-    <Environment resolution={128} frames={1} environmentIntensity={0.72}>
+    <Environment resolution={64} frames={1} environmentIntensity={0.68}>
       <color attach="background" args={['#080d22']} />
       <Lightformer form="circle" intensity={3.8} color="#c4dbff" scale={14} position={[12, 24, -20]} target={[0, 0, 0]} />
       <Lightformer form="rect" intensity={2.4} color="#ffb5c8" scale={[35, 6, 1]} position={[0, 3, -40]} target={[0, 0, 0]} />
@@ -68,9 +68,9 @@ function DynamicEnvironmentLighting() {
         intensity={1.6}
         color="#e3eeff"
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-bias={-0.0004}
+        shadow-mapSize-width={512}
+        shadow-mapSize-height={512}
+        shadow-bias={-0.0005}
         shadow-camera-near={1}
         shadow-camera-far={85}
         shadow-camera-left={-18}
@@ -183,7 +183,7 @@ function CinematicCameraRig({ onSceneChange }) {
   return null;
 }
 
-export function CinematicWorld({ liteMode, onSceneChange, onCustomModelsDetected }) {
+export function CinematicWorld({ liteMode, extraBloom, onSceneChange, onCustomModelsDetected }) {
   return (
     <>
       <ProceduralHDREnvironment />
@@ -191,10 +191,10 @@ export function CinematicWorld({ liteMode, onSceneChange, onCustomModelsDetected
       <CinematicCameraRig onSceneChange={onSceneChange} />
 
       <StarryNightSky liteMode={liteMode} />
-      <Fireflies count={liteMode ? 65 : 130} />
-      <AtmosphericDustMotes count={liteMode ? 90 : 240} />
-      <FallingPetals count={liteMode ? 85 : 175} />
-      <FloatingHearts count={liteMode ? 14 : 24} />
+      <Fireflies count={liteMode ? 55 : 100} />
+      <AtmosphericDustMotes count={liteMode ? 70 : 160} />
+      <FallingPetals count={liteMode ? 70 : 130} />
+      <FloatingHearts count={liteMode ? 12 : 20} />
       <RealisticCitySkyline />
 
       <Scene1Welcome liteMode={liteMode} />
@@ -206,9 +206,9 @@ export function CinematicWorld({ liteMode, onSceneChange, onCustomModelsDetected
 
       <CoupleDirector onCustomModelsDetected={onCustomModelsDetected} />
 
-      {!liteMode && (
+      {extraBloom && !liteMode && (
         <EffectComposer multisampling={0}>
-          <Bloom intensity={0.58} luminanceThreshold={0.9} luminanceSmoothing={0.25} mipmapBlur />
+          <Bloom intensity={0.55} luminanceThreshold={0.9} luminanceSmoothing={0.25} mipmapBlur />
           <Vignette eskil={false} offset={0.24} darkness={0.38} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>

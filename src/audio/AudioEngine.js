@@ -150,6 +150,15 @@ class RomanticAudioEngine {
     this.reverbSend.connect(this.reverbNode);
     this.reverbNode.connect(this.musicGain);
 
+    // Pre-bake footstep noise buffer once to avoid per-step allocation
+    const stepLen = Math.floor(this.ctx.sampleRate * 0.09);
+    const stepBuf = this.ctx.createBuffer(1, stepLen, this.ctx.sampleRate);
+    const stepData = stepBuf.getChannelData(0);
+    for (let i = 0; i < stepLen; i++) {
+      stepData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / stepLen, 2.5);
+    }
+    this.footstepBuffer = stepBuf;
+
     this.initialized = true;
     this.probeCustomAudioFiles();
   }
@@ -411,16 +420,10 @@ class RomanticAudioEngine {
   }
 
   playFootstep(surface = 'earth') {
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || !this.enabled || !this.footstepBuffer) return;
     const now = this.ctx.currentTime;
-    const len = Math.floor(this.ctx.sampleRate * 0.09);
-    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
-    }
     const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = this.footstepBuffer;
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
