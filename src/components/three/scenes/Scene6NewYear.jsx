@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { audioEngine } from '../../../audio/AudioEngine';
@@ -334,15 +334,15 @@ function FloatingBalloon({ position, color, phase }) {
   );
 }
 
-function GlowingBalloons() {
+function GlowingBalloons({ isPortrait }) {
   const balloons = useMemo(
     () => [
-      { pos: [-4.4, 2.5, -254.2], color: '#f7d694', phase: 0.2 },
-      { pos: [-3.9, 3.1, -254.8], color: '#ff8fb1', phase: 1.4 },
-      { pos: [4.4, 2.6, -254.2], color: '#ff8fb1', phase: 0.8 },
-      { pos: [4.8, 3.2, -254.9], color: '#f7d694', phase: 1.9 },
+      { pos: [isPortrait ? -2.4 : -4.4, 2.5, -254.2], color: '#f7d694', phase: 0.2 },
+      { pos: [isPortrait ? -2.0 : -3.9, 3.1, -254.8], color: '#ff8fb1', phase: 1.4 },
+      { pos: [isPortrait ? 2.4 : 4.4, 2.6, -254.2], color: '#ff8fb1', phase: 0.8 },
+      { pos: [isPortrait ? 2.0 : 4.8, 3.2, -254.9], color: '#f7d694', phase: 1.9 },
     ],
-    []
+    [isPortrait]
   );
 
   return (
@@ -354,7 +354,7 @@ function GlowingBalloons() {
   );
 }
 
-function FluteBubbles() {
+function FluteBubbles({ fluteCenterX }) {
   const ref = useRef();
   const count = 24;
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -365,7 +365,7 @@ function FluteBubbles() {
       const fluteX = i % 2 === 0 ? -0.12 : 0.12;
       const u = (t * 0.75 + i * 0.17) % 1;
       dummy.position.set(
-        2.35 + fluteX + Math.sin(t * 4 + i) * 0.012,
+        fluteCenterX + fluteX + Math.sin(t * 4 + i) * 0.012,
         1.25 + 0.16 + u * 0.14,
         -254.4 + Math.cos(t * 3 + i) * 0.012
       );
@@ -384,11 +384,14 @@ function FluteBubbles() {
   );
 }
 
-function LuxuryCakeAndFlutes({ obsidianMaps }) {
+function LuxuryCakeAndFlutes({ obsidianMaps, isPortrait }) {
+  const cakeX = isPortrait ? -1.48 : -2.35;
+  const fluteX = isPortrait ? 1.48 : 2.35;
+
   return (
     <group>
       {/* 3-Tier New Year 2027 Cake */}
-      <group position={[-2.35, 0.35, -254.4]}>
+      <group position={[cakeX, 0.35, -254.4]} scale={isPortrait ? 0.85 : 1}>
         <mesh castShadow position={[0, 0.45, 0]}>
           <cylinderGeometry args={[0.36, 0.42, 0.9, 20]} />
           <meshStandardMaterial map={obsidianMaps.map} normalMap={obsidianMaps.normalMap} roughness={0.55} />
@@ -432,7 +435,7 @@ function LuxuryCakeAndFlutes({ obsidianMaps }) {
       </group>
 
       {/* Non-Alcoholic Sparkling Flutes */}
-      <group position={[2.35, 0.35, -254.4]}>
+      <group position={[fluteX, 0.35, -254.4]} scale={isPortrait ? 0.85 : 1}>
         <mesh castShadow position={[0, 0.45, 0]}>
           <cylinderGeometry args={[0.32, 0.38, 0.9, 20]} />
           <meshStandardMaterial map={obsidianMaps.map} normalMap={obsidianMaps.normalMap} roughness={0.55} />
@@ -457,8 +460,8 @@ function LuxuryCakeAndFlutes({ obsidianMaps }) {
 
       {/* Festive New Year Gift Boxes */}
       {[
-        [-3.2, 0.52, -253.8, 0.35, '#9e1c3f'],
-        [3.15, 0.5, -253.7, 0.32, '#d8b467'],
+        [isPortrait ? -2.05 : -3.2, 0.52, -253.8, 0.35, '#9e1c3f'],
+        [isPortrait ? 2.05 : 3.15, 0.5, -253.7, 0.32, '#d8b467'],
       ].map(([x, y, z, s, col], i) => (
         <group key={i} position={[x, y, z]} rotation={[0, i * 0.5, 0]}>
           <mesh castShadow>
@@ -476,6 +479,8 @@ function LuxuryCakeAndFlutes({ obsidianMaps }) {
 }
 
 export function Scene6NewYear({ liteMode }) {
+  const size = useThree((s) => s.size);
+  const isPortrait = size.width / Math.max(1, size.height) < 0.95;
   const obsidianMaps = useMemo(() => getMarbleTextures('obsidian', 3), []);
   const heartGeo = useMemo(() => createHeartGeometry(0.92), []);
   const centerHeartRef = useRef();
@@ -487,6 +492,8 @@ export function Scene6NewYear({ liteMode }) {
       centerHeartRef.current.scale.setScalar(1 + Math.sin(t * 3.8) * 0.08);
     }
   });
+
+  const fluteCenterX = isPortrait ? 1.48 : 2.35;
 
   return (
     <group>
@@ -510,14 +517,17 @@ export function Scene6NewYear({ liteMode }) {
 
       {/* Illuminated Golden New Year Celebration Arch */}
       <mesh position={[0, 0.35, -261.2]}>
-        <torusGeometry args={[5.8, 0.09, 10, 48, Math.PI]} />
+        <torusGeometry args={[isPortrait ? 4.3 : 5.8, 0.09, 10, 48, Math.PI]} />
         <meshStandardMaterial color="#ffe099" emissive="#ffaa4c" emissiveIntensity={1.4} toneMapped={false} />
       </mesh>
 
-      <group position={[0, 4.9, -262.5]}>
+      {/* Responsive Giant 3D Typography */}
+      <group position={[0, isPortrait ? 5.15 : 4.9, -262.5]} scale={isPortrait ? 0.64 : 1}>
         <Text
-          position={[0, 1.32, 0]}
-          fontSize={1.0}
+          position={[0, isPortrait ? 1.55 : 1.32, 0]}
+          fontSize={isPortrait ? 0.88 : 1.0}
+          maxWidth={isPortrait ? 7.5 : 18}
+          textAlign="center"
           letterSpacing={0.08}
           color="#ffebc2"
           anchorX="center"
@@ -525,29 +535,37 @@ export function Scene6NewYear({ liteMode }) {
           outlineWidth={0.025}
           outlineColor="#ff9e6d"
         >
-          HAPPY NEW YEAR 2027
+          {isPortrait ? 'HAPPY NEW YEAR\n2027' : 'HAPPY NEW YEAR 2027'}
         </Text>
 
         <group position={[0, 0.05, 0]}>
-          <Text position={[-1.4, 0, 0]} fontSize={0.74} color="#fff1f5" anchorX="right" anchorY="middle">
+          <Text position={[-1.3, 0, 0]} fontSize={0.72} color="#fff1f5" anchorX="right" anchorY="middle">
             Ashis
           </Text>
           <mesh ref={centerHeartRef} geometry={heartGeo} position={[0, 0.04, 0]}>
             <meshStandardMaterial color="#ff4d79" emissive="#ff2a62" emissiveIntensity={1.8} toneMapped={false} />
           </mesh>
-          <Text position={[1.4, 0, 0]} fontSize={0.74} color="#fff1f5" anchorX="left" anchorY="middle">
+          <Text position={[1.3, 0, 0]} fontSize={0.72} color="#fff1f5" anchorX="left" anchorY="middle">
             Kirti
           </Text>
         </group>
 
-        <Text position={[0, -0.96, 0]} fontSize={0.34} color="#f5dce8" anchorX="center" anchorY="middle">
+        <Text
+          position={[0, -0.96, 0]}
+          fontSize={0.34}
+          maxWidth={isPortrait ? 7.2 : 16}
+          textAlign="center"
+          color="#f5dce8"
+          anchorX="center"
+          anchorY="middle"
+        >
           365 New Days, 365 New Reasons to Love You.
         </Text>
       </group>
 
-      <LuxuryCakeAndFlutes obsidianMaps={obsidianMaps} />
-      <FluteBubbles />
-      <GlowingBalloons />
+      <LuxuryCakeAndFlutes obsidianMaps={obsidianMaps} isPortrait={isPortrait} />
+      <FluteBubbles fluteCenterX={fluteCenterX} />
+      <GlowingBalloons isPortrait={isPortrait} />
       <StageSparklerFountains liteMode={liteMode} />
       <CelebrationSkyLanterns count={liteMode ? 14 : 26} />
       <GoldenConfetti count={liteMode ? 100 : 200} />

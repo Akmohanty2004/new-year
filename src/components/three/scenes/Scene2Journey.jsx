@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CoupleMemoryFrame } from '../SharedAtmosphere';
@@ -214,6 +214,8 @@ function InstancedBloomingFlowers({ count = 42 }) {
 }
 
 export function Scene2Journey({ liteMode }) {
+  const size = useThree((s) => s.size);
+  const isPortrait = size.width / Math.max(1, size.height) < 0.95;
   const carraraMaps = useMemo(() => getMarbleTextures('carrara', 2), []);
   const pathMaps = useMemo(() => getMarbleTextures('obsidian', 6), []);
 
@@ -268,12 +270,12 @@ export function Scene2Journey({ liteMode }) {
       <pointLight position={[0, 6, -38]} color="#ffb8d9" intensity={5.2} distance={30} />
       <pointLight position={[0, 6, -58]} color="#ffd5b8" intensity={5.2} distance={30} />
 
-      <OrnateFountain position={[4.7, 0, -47]} marbleMaps={carraraMaps} />
+      <OrnateFountain position={[isPortrait ? 3.15 : 4.7, 0, -47]} marbleMaps={carraraMaps} />
       {lanterns.map((pos, i) => (
         <GardenLantern key={i} position={pos} index={i} />
       ))}
       <InstancedBloomingFlowers />
-      <CoupleMemoryFrame position={[-4.1, 2.25, -47]} rotation={[0, 0.45, 0]} scale={1.1} />
+      <CoupleMemoryFrame position={[isPortrait ? -2.45 : -4.1, 2.15, -47]} rotation={[0, 0.45, 0]} scale={isPortrait ? 0.85 : 1.1} />
     </group>
   );
 }

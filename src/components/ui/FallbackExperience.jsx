@@ -40,10 +40,10 @@ export function FallbackExperience({ musicEnabled, onToggleMusic }) {
   const current = chapterTexts[step];
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#040611] via-[#170b24] to-[#08091b] px-6 py-16 text-center">
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#040611] via-[#170b24] to-[#08091b] px-4 py-14 text-center sm:px-6 sm:py-16">
       <button
         onClick={onToggleMusic}
-        className="glass-panel fixed right-5 top-5 flex items-center gap-2 rounded-full px-4 py-2 text-xs text-amber-100"
+        className="glass-panel fixed right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] flex items-center gap-2 rounded-full px-3.5 py-2 text-xs text-amber-100 sm:right-5 sm:top-5 sm:px-4"
       >
         {musicEnabled ? <Volume2 className="h-4 w-4 text-amber-300" /> : <VolumeX className="h-4 w-4 text-rose-300" />}
         {musicEnabled ? 'Music ON' : 'Music OFF'}
@@ -53,31 +53,31 @@ export function FallbackExperience({ musicEnabled, onToggleMusic }) {
         key={step}
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
-        className="glass-panel max-w-2xl rounded-3xl p-8 sm:p-10"
+        className="glass-panel w-full max-w-2xl rounded-3xl p-5 sm:p-8 md:p-10"
       >
-        <div className="mx-auto mb-6 h-40 w-56 overflow-hidden rounded-2xl border border-amber-200/35 shadow-2xl">
+        <div className="mx-auto mb-4 h-32 w-44 overflow-hidden rounded-2xl border border-amber-200/35 shadow-2xl sm:mb-6 sm:h-40 sm:w-56">
           <img src="/images/couple-photo.jpg" alt="Ashis and Kirti" className="h-full w-full object-cover" />
         </div>
-        <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.26em] text-rose-200/80">
+        <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.22em] text-rose-200/80 sm:text-xs sm:tracking-[0.26em]">
           <Sparkles className="h-3.5 w-3.5 text-amber-300" />
           {SCENES[step].title}
         </span>
-        <h2 className="glow-text-rose mt-3 font-romantic text-4xl font-semibold text-white sm:text-5xl">
+        <h2 className="glow-text-rose mt-2.5 font-romantic text-2xl font-semibold text-white sm:mt-3 sm:text-4xl md:text-5xl">
           {current.heading}
         </h2>
-        <p className="mt-4 font-romantic text-2xl italic leading-relaxed text-rose-50/90">{current.body}</p>
+        <p className="mt-3 font-romantic text-lg italic leading-relaxed text-rose-50/90 sm:mt-4 sm:text-2xl">{current.body}</p>
 
         {step === 4 && !accepted && (
-          <div className="mt-7 flex flex-wrap justify-center gap-4">
+          <div className="mt-6 flex flex-wrap justify-center gap-3 sm:mt-7 sm:gap-4">
             <button
               onClick={() => setAccepted('YES ❤️')}
-              className="btn-romantic-glow rounded-full bg-gradient-to-r from-rose-500 to-pink-500 px-8 py-3 font-display text-sm font-semibold tracking-widest text-white"
+              className="btn-romantic-glow rounded-full bg-gradient-to-r from-rose-500 to-pink-500 px-6 py-2.5 font-display text-xs font-semibold tracking-widest text-white sm:px-8 sm:py-3 sm:text-sm"
             >
               YES ❤️
             </button>
             <button
               onClick={() => setAccepted('Of Course, Ashis! ❤️')}
-              className="btn-romantic-glow rounded-full bg-gradient-to-r from-amber-500 to-rose-500 px-8 py-3 font-display text-sm font-semibold tracking-widest text-white"
+              className="btn-romantic-glow rounded-full bg-gradient-to-r from-amber-500 to-rose-500 px-6 py-2.5 font-display text-xs font-semibold tracking-widest text-white sm:px-8 sm:py-3 sm:text-sm"
             >
               Of Course, Ashis! ❤️
             </button>

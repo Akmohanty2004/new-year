@@ -114,6 +114,12 @@ export default function App() {
     });
     scrollTriggerRef.current = trigger;
 
+    let touchStartY = 0;
+    const onTouchStart = (e) => {
+      if (e.touches && e.touches.length > 0) {
+        touchStartY = e.touches[0].clientY;
+      }
+    };
     const onUserWheel = () => {
       if (journeyRuntime.autoCruise) {
         const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
@@ -124,14 +130,22 @@ export default function App() {
         setAutoCruise(false);
       }
     };
+    const onTouchMove = (e) => {
+      if (!journeyRuntime.autoCruise || !e.touches || e.touches.length === 0) return;
+      if (Math.abs(e.touches[0].clientY - touchStartY) > 28) {
+        onUserWheel();
+      }
+    };
     window.addEventListener('wheel', onUserWheel, { passive: true });
-    window.addEventListener('touchmove', onUserWheel, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
 
     return () => {
       trigger.kill();
       scrollTriggerRef.current = null;
       window.removeEventListener('wheel', onUserWheel);
-      window.removeEventListener('touchmove', onUserWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
     };
   }, [entered]);
 

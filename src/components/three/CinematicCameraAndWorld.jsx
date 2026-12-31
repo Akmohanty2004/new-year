@@ -105,15 +105,15 @@ function CinematicCameraRig({ onSceneChange }) {
     journeyRuntime.clockTime = t;
     const prevP = journeyRuntime.progress;
 
-    // Responsive FOV & pullback across desktop & portrait mobile
+    // Responsive FOV & portrait pullback across desktop, tablet, and portrait/landscape phones
     const aspect = size.width / Math.max(1, size.height);
-    const portraitMix = aspect < 1.05 ? Math.min(1, (1.05 - aspect) / 0.65) : 0;
-    const targetFov = lerp(40, 62, portraitMix);
+    const portraitMix = aspect < 1.05 ? Math.min(1, (1.05 - aspect) / 0.6) : 0;
+    const isShortLandscape = size.height < 480 && aspect > 1.3;
+    const targetFov = isShortLandscape ? 46 : lerp(41, 60, portraitMix);
     if (Math.abs(camera.fov - targetFov) > 0.05) {
       camera.fov = targetFov;
       camera.updateProjectionMatrix();
     }
-    const mobilePullback = lerp(0, 2.2, portraitMix);
 
     if (journeyRuntime.entered && journeyRuntime.autoCruise) {
       const tp = journeyRuntime.targetProgress;
@@ -149,7 +149,7 @@ function CinematicCameraRig({ onSceneChange }) {
       journeyRuntime.proposalCelebrationTime,
       journeyRuntime.pointerX,
       journeyRuntime.pointerY,
-      mobilePullback,
+      portraitMix,
       desiredPos,
       desiredLook
     );

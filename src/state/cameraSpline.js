@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { clamp01, lerp, smoothstep } from './journeyStore.js';
 
-// Continuous 3D spline keyframes spanning all 6 scenes smoothly without teleport jumps
 const CAM_POS_POINTS = [
   new THREE.Vector3(0, 2.35, 14.5), // 0.00 Welcome Forest start
   new THREE.Vector3(0.4, 2.15, -4.0), // 0.08 Welcome Forest path
@@ -41,6 +40,8 @@ const CAM_LOOK_POINTS = [
 export const cameraPosSpline = new THREE.CatmullRomCurve3(CAM_POS_POINTS, false, 'catmullrom', 0.45);
 export const cameraLookSpline = new THREE.CatmullRomCurve3(CAM_LOOK_POINTS, false, 'catmullrom', 0.45);
 
+const _offsetVec = new THREE.Vector3();
+
 export function evaluateCameraTransform(
   progress,
   clockTime,
@@ -48,7 +49,7 @@ export function evaluateCameraTransform(
   proposalCelebrationTime,
   pointerX,
   pointerY,
-  mobilePullback,
+  portraitMix,
   outPos,
   outLook
 ) {
@@ -56,26 +57,38 @@ export function evaluateCameraTransform(
   cameraPosSpline.getPoint(p, outPos);
   cameraLookSpline.getPoint(p, outLook);
 
-  // Subtle smooth proposal celebration orbit & finale celebration orbit layered cleanly without jumps
   if (p >= 0.76 && p < 0.86 && proposalAccepted) {
     const orbitWeight = smoothstep(0.76, 0.8, p) * (1 - smoothstep(0.84, 0.86, p));
     const spin = Math.sin((clockTime - proposalCelebrationTime) * 0.35) * 1.4;
     outPos.x += spin * orbitWeight;
   }
 
+  // On portrait mobile/tablet, pull camera back radially from lookAt so full width fits cleanly
+  if (portraitMix > 0.01) {
+    const pullFade = 1 - smoothstep(0.88, 0.94, p);
+    if (pullFade > 0.001) {
+      _offsetVec.subVectors(outPos, outLook).multiplyScalar(1 + portraitMix * 0.42 * pullFade);
+      outPos.copy(outLook).add(_offsetVec);
+    }
+  }
+
+  // On portrait Proposal, nudge look target slightly lower so Ashis & Kirti appear above the bottom card
+  if (portraitMix > 0.01 && p > 0.72 && p < 0.88) {
+    const proposalBias = smoothstep(0.72, 0.76, p) * (1 - smoothstep(0.84, 0.88, p));
+    outLook.y -= portraitMix * 0.36 * proposalBias;
+  }
+
   if (p >= 0.9) {
     const finaleWeight = smoothstep(0.9, 0.95, p);
-    const theta = Math.sin(clockTime * 0.18) * 0.42 * finaleWeight;
-    const dist = 9.4 + mobilePullback;
+    const theta = Math.sin(clockTime * 0.18) * 0.38 * finaleWeight;
+    const dist = 9.4 + portraitMix * 3.4;
     const targetX = Math.sin(theta) * dist;
     const targetZ = -255.2 + Math.cos(theta) * dist;
     outPos.x = lerp(outPos.x, targetX, finaleWeight);
     outPos.z = lerp(outPos.z, targetZ, finaleWeight);
-  } else {
-    outPos.z += mobilePullback * 0.85;
   }
 
-  outPos.x += pointerX * 0.32;
-  outPos.y += pointerY * 0.18;
-  outLook.x += pointerX * 0.14;
+  outPos.x += pointerX * 0.28;
+  outPos.y += pointerY * 0.16;
+  outLook.x += pointerX * 0.12;
 }

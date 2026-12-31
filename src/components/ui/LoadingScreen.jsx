@@ -43,14 +43,14 @@ export function LoadingScreen({ onReady }) {
             <Heart className="h-7 w-7 fill-rose-400 text-rose-300" />
           </motion.div>
 
-          <h1 className="font-display text-xl tracking-[0.22em] text-champagne sm:text-2xl">
+          <h1 className="font-display text-lg tracking-[0.16em] text-champagne sm:text-2xl sm:tracking-[0.22em]">
             ASHIS ❤️ KIRTI · 2027
           </h1>
-          <p className="mt-2 font-romantic text-lg italic text-rose-100/75">
+          <p className="mt-2 max-w-xs font-romantic text-base italic text-rose-100/75 sm:max-w-md sm:text-lg">
             Weaving starlight, memories, and New Year magic...
           </p>
 
-          <div className="mt-8 w-64 overflow-hidden rounded-full bg-white/10 p-[2px]">
+          <div className="mt-6 w-full max-w-[240px] overflow-hidden rounded-full bg-white/10 p-[2px] sm:mt-8 sm:max-w-[256px]">
             <div
               className="h-1.5 rounded-full bg-gradient-to-r from-rose-400 via-amber-200 to-rose-300 transition-all duration-150"
               style={{ width: `${displayProgress}%` }}
